@@ -1,4 +1,4 @@
-.PHONY: test lint docker-gpu k3s gpu-check vllm-run chat-check vllm-pair vllm-stop concurrency-check prefix-check vllm-deploy sim-deploy service-check gateway-check priority-check picker-image agent-deploy agent-check agent-forward app-forward demo-runner reset-app ui up down grafana smoke record convert replay replay-compare experiment experiment-graph experiment-compare experiment-series square-compare warmup-report autoscale-compare autoscale-square pressure context-check pod-removed drain-check failover-check failover-live calibrate cuda-graphs go-no-go finetune-spike lora-check finetune-data heldout finetune task-suite demo-browser demo-rehearsal
+.PHONY: test lint docker-gpu k3s gpu-check vllm-run chat-check vllm-pair vllm-stop concurrency-check prefix-check vllm-deploy sim-deploy service-check gateway-check priority-check picker-image agent-deploy agent-check agent-forward app-forward app-forward-lan demo-runner reset-app ui up down grafana smoke record convert replay replay-compare experiment experiment-graph experiment-compare experiment-series square-compare warmup-report autoscale-compare autoscale-square pressure context-check pod-removed drain-check failover-check failover-live calibrate cuda-graphs go-no-go finetune-spike lora-check finetune-data heldout finetune task-suite demo-browser demo-rehearsal
 
 # Python tests always exist (schemas/tests); Go tests run once the gateway module exists, the training tests once the
 # training environment is installed (uv sync --locked --project training, P1.7). The UI specs run once, without
@@ -184,6 +184,12 @@ agent-forward:
 app-forward:
 	kubectl port-forward svc/app 8081:8080
 
+# The same on every address of the WSL VM, for the UI on the second laptop (P5.4c): Windows' portproxy, which
+# windows/expose-app-backend.ps1 adds as admin, forwards laptop 1's LAN port 8081 to the VM's address, and its firewall
+# rule lets only the second laptop in. Inside WSL's NAT nothing else reaches the VM.
+app-forward-lan:
+	kubectl port-forward --address 0.0.0.0 svc/app 8081:8080
+
 # The cluster panel's demo buttons on the host until Ctrl+C (P4.6a): Start runs make replay on app.demo_controls.trace
 # with the pattern pressed, Kill force-deletes a vLLM pod. The app backend calls it through infra/manifests/demo-runner.yaml
 # with the token make up puts in the Secret demo-runner-token, so start it after make up, and again after the next one.
@@ -267,13 +273,16 @@ demo-browser:
 # P5.4: the demo rehearsal (experiments/demo-rehearsal.yaml): a headless Chromium does the presenter's part in the UI
 # twice in a row and checks what the audience sees. PART=practical after make up PROFILE=demo, PART=infrastructure after
 # make up PROFILE=real, each with make app-forward, make ui PROFILE=<the same> and, on real, make demo-runner in their
-# own terminals (docs/demo-runbook.md); it refuses to start without them. HEADED=1 shows the window. Each round's
+# own terminals (docs/demo-runbook.md); it refuses to start without them. HEADED=1 shows the window. BROWSER_HOST=<ip>
+# drives the Chromium windows/browser-server.ps1 runs on the second laptop, which opens the UI windows/ui-laptop2.ps1
+# serves there, with make app-forward-lan here instead of make app-forward (P5.4c). Each round's
 # screenshots, video and round.json go to experiments/results/demo-rehearsal-<hash>-<part>-<time>/. PYTHONPATH as make
 # experiment's: it reuses the experiment's GPU blocker check and source stamp.
 demo-rehearsal:
-	@if [ -z "$(PART)" ]; then echo "usage: make demo-rehearsal PART=practical|infrastructure [HEADED=1]"; exit 2; fi
+	@if [ -z "$(PART)" ]; then \
+		echo "usage: make demo-rehearsal PART=practical|infrastructure [HEADED=1] [BROWSER_HOST=<ip>]"; exit 2; fi
 	PYTHONPATH=agent:loadgen uv run --locked python experiments/demo_rehearsal.py experiments/demo-rehearsal.yaml \
-		--part $(PART) $(if $(HEADED),--headed)
+		--part $(PART) $(if $(HEADED),--headed) $(if $(BROWSER_HOST),--browser-host $(BROWSER_HOST))
 
 # LoRA training steps of the base model at each length in experiments/finetune-train.yaml: template check, peak VRAM,
 # s/step; saves the spike's adapter (P1.7 step 1). Needs the cluster down (make down); the training environment is

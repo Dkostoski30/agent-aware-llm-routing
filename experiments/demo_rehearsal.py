@@ -16,7 +16,13 @@ user, 2026-11-27). The rounds run back to back, each in a new browser session wi
 the part is green when every round passed. Each round's folder has round.json, a screenshot per
 step and the session's video; the part's summary.json has the verdict and the source (P5.0).
 
+With --browser-host the Chromium is the one Playwright's server runs on the second laptop
+(windows/browser-server.ps1, P5.4c), which opens that laptop's own UI as the presenter's browser
+does; the script stays here, where kubectl and the GPU check are. Either way the UI is checked
+through the browser before the first round, so ui_url means what the browser opens.
+
 Usage: demo_rehearsal.py REHEARSAL_YAML --part practical|infrastructure [--headed]
+       [--browser-host HOST]
 """
 
 import argparse
@@ -41,7 +47,6 @@ from go_no_go import (
     CONTAINS,
     FIXED_REPLY,
     REPO_ROOT,
-    REQUEST_TIMEOUT_SECONDS,
     Question,
     expected_value,
     is_correct,
@@ -49,10 +54,18 @@ from go_no_go import (
     served_differs,
 )
 from load_generator.experiment import ExperimentError, check_gpu_blockers, source_state
-from playwright.sync_api import ConsoleMessage, Request, Response, ViewportSize, sync_playwright
+from playwright.sync_api import (
+    Browser,
+    ConsoleMessage,
+    Playwright,
+    Request,
+    Response,
+    ViewportSize,
+    sync_playwright,
+)
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page as PlaywrightPage
-from task_suite import SESSION_COOKIE, load_suite
+from task_suite import load_suite
 
 PRACTICAL = "practical"
 INFRASTRUCTURE = "infrastructure"
@@ -85,6 +98,14 @@ POD_FIELDS = (
     r'{.metadata.deletionTimestamp}{"\n"}{end}'
 )
 CHAT_URL = re.compile(r"/chats/(\d+)$")
+# Playwright's server reads a client's launch options from this header (run-server, P5.4c); the
+# headless default needs none.
+LAUNCH_OPTIONS_HEADER = "x-playwright-launch-options"
+# The highest TCP port.
+MAX_PORT = 65535
+# WSL's memory as the kernel counts it, in KiB; read at each round's start and end (P5.4c).
+MEMINFO = Path("/proc/meminfo")
+KIB_PER_MIB = 1024
 TIME_FORMAT = "%Y%m%dT%H%M%S"
 
 T = TypeVar("T")
@@ -145,6 +166,8 @@ class Rehearsal:
     # First 12 hex digits of the file's sha256; stamps the results (D11).
     hash: str
     ui_url: str
+    # Where windows/browser-server.ps1 serves the second laptop's browser.
+    browser_port: int
     rounds: int
     settle_seconds: float
     raw_errors: list[re.Pattern[str]]
@@ -258,16 +281,38 @@ def load_rehearsal(path: Path, config_dir: Path = REPO_ROOT / "config") -> Rehea
         raise RehearsalError("rounds must be 1 or more")
     if spec["settle_seconds"] <= 0:
         raise RehearsalError("settle_seconds must be over 0")
+    if not 1 <= spec["browser_port"] <= MAX_PORT:
+        raise RehearsalError(f"browser_port must be a TCP port, 1 to {MAX_PORT}")
     return Rehearsal(
         path=path,
         hash=hashlib.sha256(path.read_bytes()).hexdigest()[:12],
         ui_url=spec["ui_url"],
+        browser_port=spec["browser_port"],
         rounds=spec["rounds"],
         settle_seconds=spec["settle_seconds"],
         raw_errors=_patterns(spec["raw_errors"]),
         practical=_practical(spec["practical"], path.parent, config_dir),
         infrastructure=_infrastructure(spec["infrastructure"], config_dir),
     )
+
+
+def browser_endpoint(host: str, port: int, headed: bool) -> tuple[str, dict[str, str]]:
+    """The address of Playwright's server on host and the headers to connect with: a headed browser
+    is asked for in its launch options, so the window opens on that laptop."""
+    headers = {LAUNCH_OPTIONS_HEADER: json.dumps({"headless": False})} if headed else {}
+    return f"ws://{host}:{port}/", headers
+
+
+def wsl_memory(meminfo: str) -> dict[str, int]:
+    """What /proc/meminfo says is available and how much swap is in use, in MiB."""
+    kib = {}
+    for line in meminfo.splitlines():
+        name, value = line.split(":", 1)
+        kib[name] = int(value.split()[0])
+    return {
+        "available_mib": kib["MemAvailable"] // KIB_PER_MIB,
+        "swap_used_mib": (kib["SwapTotal"] - kib["SwapFree"]) // KIB_PER_MIB,
+    }
 
 
 def page_faults(
@@ -430,6 +475,17 @@ class PanelPage(Page, Protocol):
 
     # The pods the panel's cards name.
     def pods_shown(self) -> list[str]: ...
+
+
+class UiPage(Protocol):
+    """The UI as the browser reaches it, for the check before the first round."""
+
+    # Opens ui_url.
+    def open(self) -> None: ...
+
+    def register(self, email: str, password: str) -> None: ...
+
+    def fetch(self, path: str) -> Any: ...
 
 
 class Cluster(Protocol):
@@ -674,6 +730,10 @@ class BrowserPage:
         except PlaywrightError as error:
             raise RoundFailed(f"{what}: {error.message.splitlines()[0]}") from error
 
+    def open(self) -> None:
+        with self._step("open"):
+            self._page.goto(self._url)
+
     def register(self, email: str, password: str) -> None:
         with self._step("register"):
             self._page.goto(f"{self._url}/register")
@@ -758,15 +818,8 @@ class KubectlCluster:
         return pods
 
 
-def _get(url: str, headers: Mapping[str, str] | None = None) -> httpx.Response:
-    try:
-        return httpx.get(url, headers=headers, timeout=REQUEST_TIMEOUT_SECONDS)
-    except httpx.TransportError as error:
-        raise RehearsalError(f"nothing answers at {url} ({error}): run make ui first") from error
-
-
 def check_ready(rehearsal: Rehearsal, part: str) -> None:
-    """The cluster, the host and the helpers the part needs, each refusal naming what to run."""
+    """The cluster and the host the part needs, each refusal naming what to run."""
     profile_name = getattr(rehearsal, part).profile
     profile = _profile(REPO_ROOT / "config", profile_name)
     running = yaml.safe_load(
@@ -779,34 +832,40 @@ def check_ready(rehearsal: Rehearsal, part: str) -> None:
         check_gpu_blockers(profile["host"]["gpu_blockers"])
     except ExperimentError as error:
         raise RehearsalError(str(error)) from error
-    shown = _get(f"{rehearsal.ui_url}/profile.json").json()["profile"]
-    if shown != profile_name:
+
+
+def check_ui(page: UiPage, rehearsal: Rehearsal, part: str, remote: bool) -> None:
+    """The UI as the browser reaches it: it serves the part's profile, its proxy reaches an app
+    backend and, for the infrastructure part, a new user's demo buttons can be used. Each refusal
+    names what to run, on the laptop the browser is on when it is remote (P5.4c)."""
+    name = getattr(rehearsal, part).profile
+    if remote:
+        ui = f"windows/ui-laptop2.ps1 -ProfileName {name} on laptop 2"
+        backend = "make app-forward-lan and windows/expose-app-backend.ps1 on laptop 1"
+    else:
+        ui = f"make ui PROFILE={name}"
+        backend = "make app-forward"
+    try:
+        page.open()
+        shown = page.fetch("/profile.json")["profile"]
+    except RoundFailed as error:
         raise RehearsalError(
-            f"make ui serves {shown}: restart it with make ui PROFILE={profile_name}"
-        )
-    if _get(f"{rehearsal.ui_url}/api/healthz").status_code != httpx.codes.OK:
-        raise RehearsalError("the UI reaches no app backend: run make app-forward")
+            f"the browser finds no UI at {rehearsal.ui_url} ({error}): run {ui}"
+        ) from error
+    if shown != name:
+        raise RehearsalError(f"the UI serves {shown}: restart it with {ui}")
+    try:
+        page.fetch("/api/healthz")
+    except RoundFailed as error:
+        raise RehearsalError(f"the UI reaches no app backend ({error}): run {backend}") from error
     if part == INFRASTRUCTURE:
-        demo = _demo_as_new_user(rehearsal.ui_url)
+        try:
+            page.register(_email("check"), secrets.token_hex(PASSWORD_BYTES))
+            demo = page.fetch("/api/demo")
+        except RoundFailed as error:
+            raise RehearsalError(f"the demo buttons cannot be read: {error}") from error
         if demo["runner"] is None:
             raise RehearsalError(f"the demo buttons cannot be used: {demo['runner_error']}")
-
-
-def _demo_as_new_user(ui_url: str) -> dict[str, Any]:
-    """GET /demo as a new user, through the UI's proxy as the browser goes. The session cookie is
-    Secure (app.cookie_secure), which httpx keeps for HTTPS only, so it is sent by hand, as the task
-    suite does."""
-    api = f"{ui_url}/api"
-    credentials = {"email": _email("check"), "password": secrets.token_hex(PASSWORD_BYTES)}
-    with httpx.Client(base_url=api, timeout=REQUEST_TIMEOUT_SECONDS) as http:
-        http.post("/auth/register", json=credentials).raise_for_status()
-        login = http.post("/auth/login", json=credentials)
-        login.raise_for_status()
-        cookie = f"{SESSION_COOKIE}={login.cookies[SESSION_COOKIE]}"
-        answer = http.get("/demo", headers={"cookie": cookie})
-        answer.raise_for_status()
-        demo: dict[str, Any] = answer.json()
-    return demo
 
 
 def _email(kind: str) -> str:
@@ -817,15 +876,37 @@ def _write_json(path: Path, body: Mapping[str, Any]) -> None:
     path.write_text(json.dumps(body, indent=2) + "\n")
 
 
-def rehearse(rehearsal: Rehearsal, part: str, headed: bool) -> bool:
-    """Every round of the part, back to back, until one fails; whether the part is green."""
+def _browser(
+    playwright: Playwright, rehearsal: Rehearsal, headed: bool, host: str | None
+) -> Browser:
+    """A Chromium of its own, or the one Playwright's server runs on host (P5.4c)."""
+    if host is None:
+        return playwright.chromium.launch(headless=not headed)
+    endpoint, headers = browser_endpoint(host, rehearsal.browser_port, headed)
+    try:
+        return playwright.chromium.connect(endpoint, headers=headers)
+    except PlaywrightError as error:
+        raise RehearsalError(
+            f"no browser at {endpoint} ({error.message.splitlines()[0]}): run "
+            "windows/browser-server.ps1 on laptop 2"
+        ) from error
+
+
+def rehearse(rehearsal: Rehearsal, part: str, headed: bool, host: str | None) -> bool:
+    """The UI checked through the browser, then every round of the part, back to back, until one
+    fails; whether the part is green. A UI unfit for the part raises RehearsalError before any
+    result is written."""
     started = datetime.now(UTC)
     out = results_dir(rehearsal, part, started)
-    out.mkdir(parents=True)
     source = source_state(REPO_ROOT)
     rounds: list[Round] = []
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=not headed)
+        browser = _browser(playwright, rehearsal, headed, host)
+        context = browser.new_context(viewport=VIEWPORT)
+        # The check takes no screenshot, so its page needs no folder of its own.
+        check_ui(BrowserPage(context.new_page(), rehearsal, out), rehearsal, part, host is not None)
+        context.close()
+        out.mkdir(parents=True)
         for number in range(1, rehearsal.rounds + 1):
             round_dir = out / f"round-{number}"
             round_dir.mkdir()
@@ -837,6 +918,7 @@ def rehearse(rehearsal: Rehearsal, part: str, headed: bool) -> bool:
             waiter = Waiter(page, time.monotonic, time.sleep, POLL_SECONDS)
             email, password = _email(part), secrets.token_hex(PASSWORD_BYTES)
             print(f"demo-rehearsal: {part} round {number} as {email}", flush=True)
+            memory_start = wsl_memory(MEMINFO.read_text())
             if part == PRACTICAL:
                 result = practical_round(page, rehearsal, waiter, number, email, password)
             else:
@@ -847,7 +929,11 @@ def rehearse(rehearsal: Rehearsal, part: str, headed: bool) -> bool:
             if raw.video is not None:
                 raw.video.save_as(round_dir / "video.webm")
                 raw.video.delete()
-            _write_json(round_dir / "round.json", {**result.record(), "unseen": page.unseen})
+            memory = {"start": memory_start, "end": wsl_memory(MEMINFO.read_text())}
+            _write_json(
+                round_dir / "round.json",
+                {**result.record(), "unseen": page.unseen, "memory": memory},
+            )
             rounds.append(result)
             verdict = "passed" if result.passed else "FAILED: " + "; ".join(result.failures)
             print(f"demo-rehearsal: {part} round {number} {verdict}", flush=True)
@@ -878,13 +964,17 @@ def main() -> None:
     parser.add_argument("rehearsal", type=Path, help="e.g. experiments/demo-rehearsal.yaml")
     parser.add_argument("--part", choices=PARTS, required=True)
     parser.add_argument("--headed", action="store_true", help="show the browser's window")
+    parser.add_argument(
+        "--browser-host", help="the laptop running windows/browser-server.ps1 (P5.4c)"
+    )
     args = parser.parse_args()
     try:
         rehearsal = load_rehearsal(args.rehearsal.resolve())
         check_ready(rehearsal, args.part)
+        green = rehearse(rehearsal, args.part, args.headed, args.browser_host)
     except (RehearsalError, subprocess.CalledProcessError) as error:
         sys.exit(f"demo-rehearsal: {error}")
-    if not rehearse(rehearsal, args.part, args.headed):
+    if not green:
         sys.exit(1)
 
 

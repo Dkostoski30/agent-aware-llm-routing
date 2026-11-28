@@ -57,6 +57,8 @@ apt packages come from Ubuntu 24.04 and are recorded here, not pinned: Ubuntu dr
 | anyio | 4.15.1 | uv.lock (P1.3a-1: its pytest plugin runs the async agent tests; also a dependency of httpx) |
 | pytest | 9.1.1 | uv.lock |
 | playwright (Python) | 1.65.1 | uv.lock (P5.4: the demo rehearsal drives the UI; 2026-11-11, the newest release at least two weeks old on 2026-11-27, 1.65.2 was 13 days old). It pins its browser: Chromium 158.0.8127.18 (Chrome for Testing and Headless Shell, revision 1254), downloaded to `~/.cache/ms-playwright` with its apt libraries by `make demo-browser` |
+| playwright (npm, laptop 2) | 1.65.0 | `windows/package-lock.json` (P5.4c: Playwright's server for the rehearsal's browser on the second laptop, `windows/browser-server.ps1`). The driver the Python 1.65.1 pin bundles is playwright-core 1.65.0, and a client and its server must share the release; same Chromium revision 1254, downloaded to `%LOCALAPPDATA%\ms-playwright` |
+| Node.js (laptop 2) | 24.21.0 | the Windows installer from nodejs.org (P5.4c: `windows/ui-laptop2.ps1` and `windows/browser-server.ps1` refuse another); the same release as WSL's, so `ui/package-lock.json` installs alike |
 
 ## Python runtime packages
 

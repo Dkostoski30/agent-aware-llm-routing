@@ -2,8 +2,13 @@
 # in the UI, each part on its own profile, and checks what the audience would see. Run with make demo-rehearsal
 # PART=practical after make up PROFILE=demo, PART=infrastructure after make up PROFILE=real, with make app-forward,
 # make ui PROFILE=<the same> and, on real, make demo-runner in their own terminals (docs/demo-runbook.md).
-# The UI as make ui serves it; the browser opens it as the presenter's would.
+# The UI as make ui serves it; the browser opens it as the presenter's would. With the browser on the second laptop
+# (make demo-rehearsal BROWSER_HOST=..., P5.4c) it is that laptop's own UI, which windows/ui-laptop2.ps1 serves: the
+# session cookie is Secure (app.cookie_secure), which a browser keeps over plain HTTP for localhost only.
 ui_url: http://localhost:4200
+# Where windows/browser-server.ps1 serves Playwright's browser on the second laptop (P5.4c), which reads it from here.
+# Any free port; 3001 sits beside Grafana's 3000 (make grafana) without taking it, so both laptops can use either.
+browser_port: 3001
 # Each part's rounds back to back, each in a new browser session with a new user: "twice in a row" (PLAN.md P5.4). The
 # part is green only when every round passes; a failed round ends the part.
 rounds: 2

@@ -21,6 +21,8 @@ from demo_rehearsal import (
     RoundFailed,
     Turn,
     Waiter,
+    browser_endpoint,
+    check_ui,
     infrastructure_round,
     judge_replay,
     judge_turn,
@@ -30,6 +32,7 @@ from demo_rehearsal import (
     practical_round,
     replaced,
     results_dir,
+    wsl_memory,
 )
 from go_no_go import FIXED_REPLY, Question
 from task_suite import load_suite
@@ -271,6 +274,8 @@ def test_a_copy_of_the_file_with_the_suite_by_path_loads(tmp_path: Path) -> None
         (_set(["infrastructure", "profile"], "demo"), "demo has no demo buttons"),
         (_set(["raw_errors", 0], "("), "raw_errors: bad pattern"),
         (_set(["settle_seconds"], 0), "settle_seconds must be over 0"),
+        (_set(["browser_port"], 0), "browser_port must be a TCP port, 1 to 65535"),
+        (_set(["browser_port"], 65536), "browser_port must be a TCP port, 1 to 65535"),
     ],
     ids=[
         "no rounds",
@@ -283,6 +288,8 @@ def test_a_copy_of_the_file_with_the_suite_by_path_loads(tmp_path: Path) -> None
         "profile without buttons",
         "bad regex",
         "no settle",
+        "port 0",
+        "port too high",
     ],
 )
 def test_a_broken_file_is_refused_before_anything_runs(
@@ -987,3 +994,134 @@ def test_chat_and_turn_are_plain_values() -> None:
     assert Chat(files=[], pick="out_of_scope", turns=[Turn(question, None)]) == Chat(
         files=[], pick="out_of_scope", turns=[Turn(question, None)]
     )
+
+
+# The browser on laptop 2 (P5.4c, card 82)
+
+
+def test_the_browser_server_is_the_files_port_on_the_host_given() -> None:
+    assert REHEARSAL.browser_port == SPEC["browser_port"]
+    endpoint, _ = browser_endpoint("192.168.1.20", REHEARSAL.browser_port, headed=False)
+    assert endpoint == f"ws://192.168.1.20:{SPEC['browser_port']}/"
+
+
+def test_a_headless_browser_is_the_servers_default_and_needs_no_header() -> None:
+    assert browser_endpoint("laptop-2", 3001, headed=False)[1] == {}
+
+
+def test_a_headed_browser_reaches_the_server_as_its_launch_options() -> None:
+    _, headers = browser_endpoint("laptop-2", 3001, headed=True)
+    assert headers == {"x-playwright-launch-options": '{"headless": false}'}
+
+
+MEMINFO = """MemTotal:       10208868 kB
+MemFree:          189440 kB
+MemAvailable:     524288 kB
+Buffers:           12000 kB
+SwapCached:        40000 kB
+SwapTotal:       8388608 kB
+SwapFree:        6291456 kB
+"""
+
+
+def test_wsl_memory_is_what_is_available_and_the_swap_in_use_in_mib() -> None:
+    assert wsl_memory(MEMINFO) == {"available_mib": 512, "swap_used_mib": 2048}
+
+
+class FakeUiPage:
+    """The UI as the browser reaches it before a part: the profile make ui wrote, the app backend
+    behind its proxy and the demo buttons, each as the test sets them."""
+
+    def __init__(
+        self,
+        opens: bool = True,
+        profile: str = "demo",
+        backend: bool = True,
+        runner_error: str | None = None,
+    ) -> None:
+        self.opens = opens
+        self.profile = profile
+        self.backend = backend
+        self.runner_error = runner_error
+        self.events: list[str] = []
+
+    def open(self) -> None:
+        self.events.append("open")
+        if not self.opens:
+            raise RoundFailed("open: net::ERR_CONNECTION_REFUSED")
+
+    def register(self, email: str, password: str) -> None:
+        self.events.append("register")
+
+    def fetch(self, path: str) -> Any:
+        self.events.append(f"GET {path}")
+        if path == "/profile.json":
+            return {"profile": self.profile, "model": "Qwen3-1.7B-GPTQ-Int8"}
+        if not self.backend:
+            raise RoundFailed(f"GET {path}: HTTP 504: ")
+        if path == "/api/healthz":
+            return {"status": "ok"}
+        assert path == "/api/demo"
+        if self.runner_error is not None:
+            return {**_demo(), "runner": None, "runner_error": self.runner_error}
+        return _demo()
+
+
+def test_a_ui_serving_the_parts_profile_with_its_backend_passes_the_check() -> None:
+    page = FakeUiPage()
+    check_ui(page, REHEARSAL, "practical", remote=False)
+    assert page.events == ["open", "GET /profile.json", "GET /api/healthz"]
+
+
+def test_the_infrastructure_check_reads_the_demo_buttons_as_a_new_user() -> None:
+    page = FakeUiPage(profile="real")
+    check_ui(page, REHEARSAL, "infrastructure", remote=True)
+    assert page.events[-2:] == ["register", "GET /api/demo"]
+
+
+@pytest.mark.parametrize(
+    ("page", "part", "remote", "message"),
+    [
+        (FakeUiPage(opens=False), "practical", False, "run make ui PROFILE=demo"),
+        (
+            FakeUiPage(opens=False),
+            "practical",
+            True,
+            "run windows/ui-laptop2.ps1 -ProfileName demo on laptop 2",
+        ),
+        (FakeUiPage(profile="real"), "practical", False, "restart it with make ui PROFILE=demo"),
+        (
+            FakeUiPage(profile="demo"),
+            "infrastructure",
+            True,
+            "restart it with windows/ui-laptop2.ps1 -ProfileName real on laptop 2",
+        ),
+        (FakeUiPage(backend=False), "practical", False, "run make app-forward"),
+        (
+            FakeUiPage(backend=False),
+            "practical",
+            True,
+            "run make app-forward-lan and windows/expose-app-backend.ps1 on laptop 1",
+        ),
+        (
+            FakeUiPage(profile="real", runner_error="The demo runner is not running"),
+            "infrastructure",
+            False,
+            "the demo buttons cannot be used: The demo runner is not running",
+        ),
+    ],
+    ids=[
+        "no ui here",
+        "no ui on laptop 2",
+        "other profile here",
+        "other profile on laptop 2",
+        "no backend here",
+        "no backend from laptop 2",
+        "no demo runner",
+    ],
+)
+def test_a_ui_unfit_for_the_part_is_refused_naming_what_to_run(
+    page: FakeUiPage, part: str, remote: bool, message: str
+) -> None:
+    with pytest.raises(RehearsalError, match=re.escape(message)):
+        check_ui(page, REHEARSAL, part, remote=remote)

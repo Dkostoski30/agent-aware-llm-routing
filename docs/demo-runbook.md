@@ -105,3 +105,54 @@ finish every run or loses a call, a kill not taken, a replacement pod not Ready 
 caption on the page, or a working horse (the spinner) still trotting 15 s after its step ended. Each round's
 screenshots, video and `round.json` go to `experiments/results/demo-rehearsal-<hash>-<part>-<time>/`; `HEADED=1`
 shows the window.
+
+## Two laptops: the UI and the browsers on laptop 2 (P5.4c)
+
+Laptop 1 (WSL) keeps the cluster, the app backend's port-forward, the demo runner and the rehearsal's script; laptop 2
+(Windows, no WSL) serves the UI and runs every browser, the presenter's and the rehearsal's, so WSL's memory holds only
+the cluster (card 82). Both laptops on the same router, wired or Wi-Fi. Both browsers open laptop 2's own
+`http://localhost:4200`: the session cookie is Secure, which a browser keeps over plain HTTP for localhost only.
+
+Once on laptop 2: Node.js 24.21.0 from nodejs.org (versions.md), and the repo cloned and on the branch laptop 1 runs.
+The addresses below are each laptop's on the home network (`ipconfig` on Windows); a router may hand out new ones.
+
+Laptop 1, after `make up PROFILE=<demo|real>`, instead of `make app-forward` (and `make demo-runner` on real as above):
+
+```bash
+cd ~/thesis
+make app-forward-lan
+```
+
+Then, in a Windows PowerShell opened as administrator, in the repo (`\\wsl.localhost\Ubuntu-24.04\home\kosto\thesis`), again
+after every WSL restart; it prints laptop 1's address for laptop 2:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\expose-app-backend.ps1 -Laptop2 <laptop 2's address>
+```
+
+Laptop 2, in the repo, each in its own PowerShell, with the profile laptop 1 deployed:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\ui-laptop2.ps1 -ProfileName demo -AppBackend <laptop 1's address>
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\browser-server.ps1 -Laptop1 <laptop 1's address>
+```
+
+The first `browser-server.ps1` for an address of laptop 1 adds its firewall rule and needs a PowerShell opened as
+administrator. If Windows asks whether Node.js may use the network, allow it: Cancel adds a rule that blocks it.
+
+The presenter opens `http://localhost:4200` on laptop 2. The rehearsal runs on laptop 1 as above, with the browser on
+laptop 2:
+
+```bash
+cd ~/thesis
+make demo-rehearsal PART=practical BROWSER_HOST=<laptop 2's address>
+```
+
+When the demos are over, on laptop 1 as administrator:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\expose-app-backend.ps1 -Remove
+```

@@ -1,0 +1,8 @@
+{
+  "name": "thesis-laptop-2",
+  "private": true,
+  "description": "Playwright's server for the demo rehearsal's browser on the second laptop (P5.4c): the release the Python playwright pin bundles as its driver",
+  "dependencies": {
+    "playwright": "1.65.0"
+  }
+}

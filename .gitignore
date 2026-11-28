@@ -24,3 +24,6 @@ graphify-out/
 # The demo rehearsal's session videos (P5.4): megabytes per round, made again by make demo-rehearsal; its screenshots
 # and round.json are committed.
 experiments/results/demo-rehearsal-*/round-*/video.webm
+
+# The UI's proxy to laptop 1 that windows/ui-laptop2.ps1 writes on the second laptop, with that day's address (P5.4c).
+ui/proxy.lan.json
