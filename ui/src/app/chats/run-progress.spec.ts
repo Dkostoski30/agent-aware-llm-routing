@@ -437,11 +437,12 @@ describe('RunProgress badges', () => {
     const [first, second] = Array.from(page.querySelectorAll('.ag-step')).map((card) =>
       Array.from(card.querySelectorAll<HTMLElement>('.ag-tag')),
     );
-    expect(first[1].className).toBe('ag-tag ag-tag--hit');
-    expect(second[1].className).toBe('ag-tag ag-tag--miss');
+    // The cache share and the latency are quantities, in the sans (ag-num); the pod is a name, in mono (P6.3).
+    expect(first[1].className).toBe('ag-tag ag-num ag-tag--hit');
+    expect(second[1].className).toBe('ag-tag ag-num ag-tag--miss');
     expect(first[0].title).toBe('vllm-5c9565db76-6bq8s');
     expect(first[1].title).toBe('352 of 398 prompt tokens cached');
     expect(first[0].className).toBe('ag-tag');
-    expect(first[2].className).toBe('ag-tag');
+    expect(first[2].className).toBe('ag-tag ag-num');
   });
 });

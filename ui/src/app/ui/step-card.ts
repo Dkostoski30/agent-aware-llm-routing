@@ -4,7 +4,9 @@ import { Served, StepState } from '../runs/run-view';
 /** One LLM call of the run, as evidence: its number, the tool the model chose, the arguments and how it was served
  * (StepCard card). Tags in the Tag card's order: pod, cache, latency, then any event: the call sent again after its
  * pod died or by a resumed runtime (P4.6b, PodFailureScreen), then the step's state. A call sent again has the
- * failed border whatever its state, which says what the model and the runtime did with the reply. */
+ * failed border whatever its state, which says what the model and the runtime did with the reply. Monospace is for
+ * names only: the cache share and the latency are quantities, in the sans (ag-num), and final_answer's argument is
+ * prose (P6.3). */
 @Component({
   selector: 'app-step-card',
   template: `
@@ -14,7 +16,9 @@ import { Served, StepState } from '../runs/run-view';
       </div>
       <div class="ag-step-tool">{{ tool() }}</div>
       @if (args()) {
-        <div class="ag-step-args">{{ args() }}</div>
+        <div class="ag-step-args" [class.ag-step-args--prose]="tool() === 'final_answer'">
+          {{ args() }}
+        </div>
       }
       @if (note()) {
         <div class="ag-step-note" [title]="note()">{{ note() }}</div>
@@ -27,13 +31,13 @@ import { Served, StepState } from '../runs/run-view';
             }
             @if (how.cache; as cache) {
               <span
-                class="ag-tag"
+                class="ag-tag ag-num"
                 [class]="cache.hit ? 'ag-tag--hit' : 'ag-tag--miss'"
                 [title]="cache.detail"
                 >{{ cache.text }}</span
               >
             }
-            <span class="ag-tag">{{ how.latency }}</span>
+            <span class="ag-tag ag-num">{{ how.latency }}</span>
             @if (how.retries; as retries) {
               <span class="ag-tag ag-tag--retry">retry {{ retries }}</span>
             }
@@ -58,6 +62,11 @@ import { Served, StepState } from '../runs/run-view';
   styles: `
     :host {
       display: contents;
+    }
+    .ag-step-args--prose {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      line-height: 17px;
     }
     .ag-step-note {
       display: -webkit-box;

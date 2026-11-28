@@ -44,9 +44,12 @@ describe('CachePressure', () => {
     expect(metric().classList).not.toContain('high');
   });
 
-  it('names the warning value the profile sets', () => {
+  it('names the warning value the profile sets, on hover instead of a caption (P6.3)', () => {
     show(0.5, 1.25);
-    expect(caption()).toBe('Context of the active runs over the KV cache of the ready pods; high from 1.25.');
+    expect(metric().getAttribute('title')).toBe(
+      'Context of the active runs over the KV cache of the ready pods; high from 1.25',
+    );
+    expect(caption()).toBeUndefined();
   });
 
   it('shows a dash, never 0, when there is no pressure to read', () => {

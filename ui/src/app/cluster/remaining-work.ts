@@ -6,7 +6,7 @@ import { Sparkline } from './sparkline';
  * with the ready pods on their own scale, and a legend. Each active run counts max(expected − step, 1) (D2, P3.8).
  * The chart came back in P5.4b (the user, 2026-11-27), after card 47 left it out for a quieter panel (2026-11-04);
  * the design's scale line stays out, since neither demo runs an autoscaler. With no history read, the number shows
- * alone. */
+ * alone. How it is counted is on the number's hover, not a caption line (P6.3). */
 @Component({
   selector: 'app-remaining-work',
   imports: [Sparkline],
@@ -19,13 +19,10 @@ import { Sparkline } from './sparkline';
         }
       </h3>
       <div class="ag-rw">
-        <div class="ag-metric">{{ steps() }}<small>steps</small></div>
+        <div class="ag-metric" [title]="counted()">{{ steps() }}<small>steps</small></div>
         @if (history(); as history) {
           <app-sparkline [values]="history.remaining" [pods]="history.pods" [podsMax]="history.pods_max" />
         }
-        <div class="ag-rw-cap">
-          Σ max(<code>expected</code> − <code>step</code>, 1) over {{ runs() }} active runs.
-        </div>
         @if (history(); as history) {
           <div class="ag-rw-legend">
             <span><i></i>Remaining work</span><span><i class="reps"></i>Pods, 0 to {{ history.pods_max }}</span>
@@ -40,6 +37,7 @@ export class RemainingWork {
   readonly steps = input.required<number>();
   readonly runs = input.required<number>();
   readonly history = input.required<ClusterHistory | null>();
+  protected readonly counted = computed(() => `Σ max(expected − step, 1) over ${this.runs()} active runs`);
 
   // The window the history spans, from its steps: app.history_seconds over the scrape interval.
   protected readonly minutes = computed(() => {

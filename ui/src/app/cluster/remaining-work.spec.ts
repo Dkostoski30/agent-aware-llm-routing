@@ -28,10 +28,13 @@ describe('RemainingWork', () => {
     page = fixture.nativeElement as HTMLElement;
   });
 
-  it('shows the number and its caption', () => {
+  it('shows the number, with how it is counted on hover instead of a caption (P6.3)', () => {
     show(HISTORY);
     expect(page.querySelector('.ag-metric')?.firstChild?.textContent?.trim()).toBe('7');
-    expect(text('.ag-rw-cap')).toBe('Σ max(expected − step, 1) over 3 active runs.');
+    expect(page.querySelector('.ag-metric')?.getAttribute('title')).toBe(
+      'Σ max(expected − step, 1) over 3 active runs',
+    );
+    expect(page.querySelector('.ag-rw-cap')).toBeNull();
   });
 
   it("draws the design's chart of the history under the number, with its window in the title", () => {

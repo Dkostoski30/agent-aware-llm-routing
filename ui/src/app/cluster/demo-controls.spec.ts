@@ -112,37 +112,43 @@ describe('DemoControls', () => {
     expect(start().disabled).toBe(true);
     request.flush({ replay: { ...RUNNING, pattern: 'burst', runs_total: 30, runs_finished: 0 }, last_kill: null });
     fixture.detectChanges();
-    expect(caption()).toBe(`Replay running: 0 of 30 finished · ${COMMAND}`);
+    expect(caption()).toBe(`Replay running: 0 of 30 finished`);
     expect(start().disabled).toBe(true);
+  });
+
+  it('keeps the replay\'s command on hover, off the caption (P6.3)', () => {
+    answer({ ...VIEW, runner: { replay: RUNNING, last_kill: null } });
+    expect(page.querySelector('.ag-demo-cap p')?.getAttribute('title')).toBe(COMMAND);
+    expect(page.querySelector('.ag-demo-cap code')).toBeNull();
   });
 
   it('keeps Start disabled while a replay runs, and Kill enabled', () => {
     answer({ ...VIEW, runner: { replay: RUNNING, last_kill: null } });
     expect(start().disabled).toBe(true);
     expect(kill().disabled).toBe(false);
-    expect(caption()).toBe(`Replay running: 7 of 20 finished · ${COMMAND}`);
+    expect(caption()).toBe(`Replay running: 7 of 20 finished`);
   });
 
   it('enables Start again once the replay ended, and says how it ended', () => {
     answer({ ...VIEW, runner: { replay: { ...RUNNING, state: 'done', runs_finished: 20, exit_code: 0 }, last_kill: null } });
     expect(start().disabled).toBe(false);
-    expect(caption()).toBe(`Replay done: 20 of 20 finished · ${COMMAND}`);
+    expect(caption()).toBe(`Replay done: 20 of 20 finished`);
   });
 
   it('names the exit code of a replay that failed', () => {
     answer({ ...VIEW, runner: { replay: { ...RUNNING, state: 'failed', runs_finished: 18, exit_code: 2 }, last_kill: null } });
-    expect(caption()).toBe(`Replay failed (exit 2): 18 of 20 finished · ${COMMAND}`);
+    expect(caption()).toBe(`Replay failed (exit 2): 18 of 20 finished`);
   });
 
   it('calls a replay with lost calls done, and counts what it lost', () => {
     const lost = { ...RUNNING, state: 'done' as const, runs_finished: 20, calls_failed: 1, exit_code: 2 };
     answer({ ...VIEW, runner: { replay: lost, last_kill: null } });
-    expect(caption()).toBe(`Replay done: 20 of 20 finished, 1 call lost · ${COMMAND}`);
+    expect(caption()).toBe(`Replay done: 20 of 20 finished, 1 call lost`);
   });
 
   it('counts calls lost while the replay still runs, in the plural past one', () => {
     answer({ ...VIEW, runner: { replay: { ...RUNNING, calls_failed: 2 }, last_kill: null } });
-    expect(caption()).toBe(`Replay running: 7 of 20 finished, 2 calls lost · ${COMMAND}`);
+    expect(caption()).toBe(`Replay running: 7 of 20 finished, 2 calls lost`);
   });
 
   it('offers only pods that are still serving: not draining, not failed', () => {
@@ -237,7 +243,7 @@ describe('DemoControls', () => {
 
   it('shows the replay and the last kill together', () => {
     answer({ ...VIEW, runner: { replay: RUNNING, last_kill: { pod: READY.name, at: '2026-11-20T21:07:41Z' } } });
-    expect(caption()).toBe(`Replay running: 7 of 20 finished · ${COMMAND} ${READY.name} killed at 21:07:41 UTC.`);
+    expect(caption()).toBe(`Replay running: 7 of 20 finished ${READY.name} killed at 21:07:41 UTC.`);
   });
 
   it('says why when the runner cannot answer, and disables both buttons', () => {

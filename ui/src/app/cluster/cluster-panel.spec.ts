@@ -49,7 +49,7 @@ describe('ClusterPanel', () => {
   const steps = () => metrics()[0];
   const pods = () =>
     Array.from(page.querySelectorAll('.ag-pod')).map((pod) =>
-      ['.ag-pod-name', '.ag-status', '.ag-pod-grid b'].map((part) =>
+      ['.ag-pod-name', '.ag-status', '.ag-pod-counts'].map((part) =>
         pod.querySelector(part)?.textContent?.trim(),
       ),
     );
@@ -97,10 +97,10 @@ describe('ClusterPanel', () => {
     logIn();
     answer();
     expect(steps()).toBe('7');
-    expect(text()).toContain('over 4 active runs');
+    expect(page.querySelector('.ag-metric')?.getAttribute('title')).toContain('over 4 active runs');
     expect(pods()).toEqual([
-      [READY.name, 'Ready', '2 · 3'],
-      [STARTING.name, 'Starting', '– · –'],
+      [READY.name, 'Ready', 'Running 2 · Waiting 3'],
+      [STARTING.name, 'Starting', 'Running – · Waiting –'],
     ]);
   });
 
@@ -109,7 +109,7 @@ describe('ClusterPanel', () => {
     answer({ ...VIEW, cache_pressure: 0.8, pressure_warn: 0.75 });
     expect(metrics()).toEqual(['7', '0.80']);
     expect(page.querySelectorAll('.ag-metric.high').length).toBe(1);
-    expect(text()).toContain('high from 0.75');
+    expect(page.querySelector('.ag-metric.high')?.getAttribute('title')).toContain('high from 0.75');
   });
 
   it('puts the demo controls below the numbers with the pods of the latest read, and hides them while lost', () => {

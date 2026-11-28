@@ -21,3 +21,16 @@ body {
 .ag-progress i.run {
   animation: none;
 }
+
+/* Monospace for names only (P6.3, the UI cohesion list: fewer font switches): a name a system uses (tool, pod, file,
+   model) stays in the design's mono; a quantity (a count, a share, a duration, the panel's numbers) is set in the
+   sans with digits of one width, so columns of numbers still line up. A departure recorded under D14. */
+.ag-num,
+.ag-metric {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.ag-metric {
+  font-weight: 600;
+}

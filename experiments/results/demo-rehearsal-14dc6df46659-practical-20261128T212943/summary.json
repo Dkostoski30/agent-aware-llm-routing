@@ -1,0 +1,148 @@
+{
+  "rehearsal": "experiments/demo-rehearsal.yaml",
+  "hash": "14dc6df46659",
+  "part": "practical",
+  "profile": "demo",
+  "started_at": "2026-11-28T21:29:43.446714+00:00",
+  "ended_at": "2026-11-28T21:30:20.879842+00:00",
+  "source": {
+    "commit": "d4a18424c03c44bd450645c9062cff2d155ed9b7",
+    "uncommitted": [
+      "PLAN.md",
+      "docs/task-cards/86-P6.3-type-panel-d14-rehearsal.md",
+      "experiments/tests/test_demo_rehearsal.py",
+      "ui/src/app/chats/run-progress.spec.ts",
+      "ui/src/app/cluster/cache-pressure.spec.ts",
+      "ui/src/app/cluster/cache-pressure.ts",
+      "ui/src/app/cluster/cluster-panel.spec.ts",
+      "ui/src/app/cluster/demo-controls.spec.ts",
+      "ui/src/app/cluster/demo-controls.ts",
+      "ui/src/app/cluster/pod-card.ts",
+      "ui/src/app/cluster/remaining-work.spec.ts",
+      "ui/src/app/cluster/remaining-work.ts",
+      "ui/src/app/ui/step-card.spec.ts",
+      "ui/src/app/ui/step-card.ts",
+      "ui/src/styles.css"
+    ],
+    "system_sha256": "d8ef5a80bfad571b7aab9cef89df67a58390777f7ff38f5511df2e22ca08af0d"
+  },
+  "rounds": [
+    {
+      "part": "practical",
+      "round": 1,
+      "passed": true,
+      "failures": [],
+      "steps": [
+        {
+          "question": "group-total",
+          "run_id": "run-9993f71095c5",
+          "picked": "csv",
+          "steps": 4,
+          "seconds": 4.1,
+          "status": "done",
+          "answer": "The total revenue of the North region is $14,351.10.",
+          "shown": "The total revenue of the North region is $14,351.10."
+        },
+        {
+          "question": "south-total-follow-up",
+          "run_id": "run-6f56e59ff987",
+          "picked": "csv",
+          "steps": 4,
+          "seconds": 3.1,
+          "status": "done",
+          "answer": "The total revenue of the South region is $10,622.20.",
+          "shown": "The total revenue of the South region is $10,622.20."
+        },
+        {
+          "question": "termination-diff",
+          "run_id": "run-b410288d188a",
+          "picked": "contracts",
+          "steps": 3,
+          "seconds": 3.1,
+          "status": "done",
+          "answer": "The termination clause changed from 'this agreement with 30 days' written notice.' to 'this agreement with 60 days' written notice.'",
+          "shown": "The termination clause changed from 'this agreement with 30 days' written notice.' to 'this agreement with 60 days' written notice.'"
+        },
+        {
+          "question": "status-1043",
+          "run_id": "run-bb7617b8c156",
+          "picked": "support",
+          "steps": 6,
+          "seconds": 5.1,
+          "status": "done",
+          "answer": "Dear Elena Stojanova, about your order 1043 (item: Monitor stand, status: shipped, ordered_on: 2026-10-20, amount: 49.50): our Shipping policy says: \"Orders ship within 2 working days. Delivery takes 3 to 5 working days.\"",
+          "shown": "Dear Elena Stojanova, about your order 1043 (item: Monitor stand, status: shipped, ordered_on: 2026-10-20, amount: 49.50): our Shipping policy says: \"Orders ship within 2 working days. Delivery takes 3 to 5 working days.\""
+        },
+        {
+          "question": "poem",
+          "run_id": "run-f7589af7cc35",
+          "picked": "out_of_scope",
+          "steps": 1,
+          "seconds": 1.0,
+          "status": "done",
+          "answer": "I can only do arithmetic and answer questions about attached CSV files, orders and contracts.",
+          "shown": "I can only do arithmetic and answer questions about attached CSV files, orders and contracts."
+        }
+      ]
+    },
+    {
+      "part": "practical",
+      "round": 2,
+      "passed": true,
+      "failures": [],
+      "steps": [
+        {
+          "question": "group-total",
+          "run_id": "run-e656883ff283",
+          "picked": "csv",
+          "steps": 4,
+          "seconds": 3.1,
+          "status": "done",
+          "answer": "The total revenue of the North region is $14,351.10.",
+          "shown": "The total revenue of the North region is $14,351.10."
+        },
+        {
+          "question": "south-total-follow-up",
+          "run_id": "run-ad276740ba72",
+          "picked": "csv",
+          "steps": 4,
+          "seconds": 3.1,
+          "status": "done",
+          "answer": "The total revenue of the South region is $10,622.20.",
+          "shown": "The total revenue of the South region is $10,622.20."
+        },
+        {
+          "question": "termination-diff",
+          "run_id": "run-e9cb6ae6bac7",
+          "picked": "contracts",
+          "steps": 3,
+          "seconds": 2.1,
+          "status": "done",
+          "answer": "The termination clause changed from 'this agreement with 30 days' written notice.' to 'this agreement with 60 days' written notice.'",
+          "shown": "The termination clause changed from 'this agreement with 30 days' written notice.' to 'this agreement with 60 days' written notice.'"
+        },
+        {
+          "question": "status-1043",
+          "run_id": "run-3daaee6132f6",
+          "picked": "support",
+          "steps": 5,
+          "seconds": 4.1,
+          "status": "done",
+          "answer": "The status of order 1043 is 'shipped'.",
+          "shown": "The status of order 1043 is 'shipped'."
+        },
+        {
+          "question": "poem",
+          "run_id": "run-8875d3dcdfb7",
+          "picked": "out_of_scope",
+          "steps": 1,
+          "seconds": 1.0,
+          "status": "done",
+          "answer": "I can only do arithmetic and answer questions about attached CSV files, orders and contracts.",
+          "shown": "I can only do arithmetic and answer questions about attached CSV files, orders and contracts."
+        }
+      ]
+    }
+  ],
+  "green": true
+}

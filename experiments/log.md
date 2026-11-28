@@ -13,6 +13,18 @@ Notes: <surprises, decisions, what changed>
 
 ---
 
+### 2026-11-28 · P6.1-P6.3 · practical part green (the UI cohesion night; the second rehearsal's infrastructure part and Gate 6 still open)
+Command: Claude, unattended (the user, 2026-11-28): cards 84 and 85 committed by the user (4212d86, bb6f629, d4a1842); card 86 uncommitted · Claude's dry run, 22:28: `make test`, `make lint` · `make demo-rehearsal PART=practical` on demo, browser and UI on laptop 1 (one pod), LightingService stopped by the user
+Result:
+- **Practical green on the first try**, 2 of 2 rounds, 21:29:43-21:30:20 UTC (`experiments/results/demo-rehearsal-14dc6df46659-practical-20261128T212943/`): every pick and answer right and shown, no raw error, failure caption or stuck spinner on the new UI. Turns round 1 / round 2 (s): group-total 4.1 / 3.1, south-total-follow-up 3.1 / 3.1, termination-diff 3.1 / 2.1, status-1043 5.1 / 4.1, poem 1.0 / 1.0.
+- **Source:** d4a1842 with 15 files uncommitted, card 86's (the user chose to commit in the morning); `summary.json` lists them.
+- WSL's memory, start → end: round 1 3,056 → 3,026 MiB available, round 2 3,033 → 3,043; swap 1,071 → 1,090 MiB, from the evening's earlier real sitting, steady here.
+- Unseen, each round: the UI's `GET /auth/me` 401 before the user registers, as designed.
+- **Dry run:** `make lint` passed; `make test` passed 3,715 Python, 22 training and 290 of 291 UI specs. The one failure compared the cache and latency chips' full class strings, which card 86 gives `ag-num`; the spec now expects it (card 86), and all 291 UI specs pass.
+Notes:
+- The night's UI: one horse per page (the answer's), the run header without the question and with a 3 px steady bar, scenario cards of a title and a working question, a shorter New task paragraph, monospace for names only, the panel's explanations and replay command on hover, pods "Running n · Waiting n". D14's new sentence awaits the user's wording.
+- **Left for Gate 6:** the infrastructure part on real through laptop 2 (its checkout needs the night's commits), then the Gate 6 entry.
+
 ### 2026-11-28 · Gate 5 · green with a stated limit (every thesis CSV and graph rebuilds from the committed results, but one)
 Command: Claude: card 83, tests first (`experiments/tests/test_figures.py` 18; 9 of 9 rule-line changes caught), committed 91d0a35 · the user: `make test`, `make lint`, `make figures` (no cluster needed, ~10 s)
 Result:

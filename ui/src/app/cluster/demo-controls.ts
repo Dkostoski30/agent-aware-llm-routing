@@ -62,10 +62,10 @@ const NO_ANSWER = 'The app backend did not answer.';
               <p>{{ refusal }}</p>
             } @else if (view.runner; as runner) {
               @if (runner.replay; as replay) {
-                <p>
+                <!-- The command on hover only: on the caption it was the panel's longest line (P6.3). -->
+                <p [title]="replay.command">
                   Replay {{ replay.state }}{{ replay.state === 'failed' ? ' (exit ' + replay.exit_code + ')' : '' }}:
-                  {{ replay.runs_finished }} of {{ replay.runs_total }} finished{{ lost(replay.calls_failed) }} ·
-                  <code>{{ replay.command }}</code>
+                  {{ replay.runs_finished }} of {{ replay.runs_total }} finished{{ lost(replay.calls_failed) }}
                 </p>
               } @else if (!runner.last_kill) {
                 <p>

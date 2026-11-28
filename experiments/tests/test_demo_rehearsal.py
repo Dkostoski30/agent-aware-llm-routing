@@ -63,18 +63,15 @@ NORMAL_TEXTS = [
     "The total revenue of the North region is 5,710.5.",
     "I can only do arithmetic and answer questions about attached CSV files, orders and contracts.",
     "Order 1043 has the status shipped.",
-    "Running · waiting",
-    "2 · 0",
-    "\u2013 · \u2013",
+    "Running 2 · Waiting 0",
+    "Running \u2013 · Waiting \u2013",
     "Start 20 tasks",
     "Kill pod",
     "Killing vllm-6b8f7487d9-gt87b…",
     "Start replays recorded tasks through the gateway (make replay). Kill deletes the pod at once; "
     "its runs continue on another one.",
-    "Replay running: 7 of 20 finished · make replay TRACE=experiments/results/traces/record-demo-"
-    "e1044feb534c-c5cf306f32ee-e03c0981507c.jsonl PATTERN=steady PROFILE=real "
-    "OUT=experiments/results/replays/demo-steady-20261127T181356.jsonl",
-    "Replay done: 20 of 20 finished · make replay TRACE=x.jsonl PATTERN=steady PROFILE=real",
+    "Replay running: 7 of 20 finished",
+    "Replay done: 20 of 20 finished",
     "vllm-6b8f7487d9-gt87b killed at 18:14:19 UTC.",
     "retry 1",
     "99% cached",

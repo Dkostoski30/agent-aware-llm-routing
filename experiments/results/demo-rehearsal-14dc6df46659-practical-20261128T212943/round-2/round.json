@@ -1,0 +1,71 @@
+{
+  "part": "practical",
+  "round": 2,
+  "passed": true,
+  "failures": [],
+  "steps": [
+    {
+      "question": "group-total",
+      "run_id": "run-e656883ff283",
+      "picked": "csv",
+      "steps": 4,
+      "seconds": 3.1,
+      "status": "done",
+      "answer": "The total revenue of the North region is $14,351.10.",
+      "shown": "The total revenue of the North region is $14,351.10."
+    },
+    {
+      "question": "south-total-follow-up",
+      "run_id": "run-ad276740ba72",
+      "picked": "csv",
+      "steps": 4,
+      "seconds": 3.1,
+      "status": "done",
+      "answer": "The total revenue of the South region is $10,622.20.",
+      "shown": "The total revenue of the South region is $10,622.20."
+    },
+    {
+      "question": "termination-diff",
+      "run_id": "run-e9cb6ae6bac7",
+      "picked": "contracts",
+      "steps": 3,
+      "seconds": 2.1,
+      "status": "done",
+      "answer": "The termination clause changed from 'this agreement with 30 days' written notice.' to 'this agreement with 60 days' written notice.'",
+      "shown": "The termination clause changed from 'this agreement with 30 days' written notice.' to 'this agreement with 60 days' written notice.'"
+    },
+    {
+      "question": "status-1043",
+      "run_id": "run-3daaee6132f6",
+      "picked": "support",
+      "steps": 5,
+      "seconds": 4.1,
+      "status": "done",
+      "answer": "The status of order 1043 is 'shipped'.",
+      "shown": "The status of order 1043 is 'shipped'."
+    },
+    {
+      "question": "poem",
+      "run_id": "run-8875d3dcdfb7",
+      "picked": "out_of_scope",
+      "steps": 1,
+      "seconds": 1.0,
+      "status": "done",
+      "answer": "I can only do arithmetic and answer questions about attached CSV files, orders and contracts.",
+      "shown": "I can only do arithmetic and answer questions about attached CSV files, orders and contracts."
+    }
+  ],
+  "unseen": [
+    "console: Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "memory": {
+    "start": {
+      "available_mib": 3033,
+      "swap_used_mib": 1082
+    },
+    "end": {
+      "available_mib": 3043,
+      "swap_used_mib": 1090
+    }
+  }
+}
