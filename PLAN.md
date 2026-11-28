@@ -232,7 +232,7 @@ Cache pressure (added 2026-11-16: Claude's proposal, planned at the user's reque
 
 **Real-pod comparisons (P5.1, and P5.2's real 1↔2):** each one runs in both variant orders and is repeated, with a GPU log beside every run that `make experiment` writes itself, and reports first-token and generation time apart. On 2026-11-08 one baseline run was 20-29% slower for a reason not found, and the variant run second generated faster in all four baseline chains, so one order overstated default's gain, 9.4% against 6.6% over both (`experiments/log.md`, Gate 2).
 
-**Gate 5:** every CSV and graph in the thesis regenerates from `make experiment`.
+**Gate 5:** every CSV and graph in the thesis regenerates from `make experiment`. Green with a stated limit 2026-11-28 (card 83, `make figures`): 27 of 28 rebuild the same from the committed results, no cluster; P5.3's failover summary predates card 79's `cut_calls` column and is kept as written (`experiments/log.md`).
 
 ### Phase 6: Mentor review and final text (30.11–9.12)
 

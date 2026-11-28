@@ -13,6 +13,16 @@ Notes: <surprises, decisions, what changed>
 
 ---
 
+### 2026-11-28 · Gate 5 · green with a stated limit (every thesis CSV and graph rebuilds from the committed results, but one)
+Command: Claude: card 83, tests first (`experiments/tests/test_figures.py` 18; 9 of 9 rule-line changes caught), committed 91d0a35 · the user: `make test`, `make lint`, `make figures` (no cluster needed, ~10 s)
+Result:
+- **27 of 28 the same** as HEAD's copies: all 18 graphs (P5.1b and P5.1c files a-d, P5.2 real a-d and sim a-d, both scale-down replays), the four square CSVs, both autoscale CSVs, P5.3b's failover summary, and both validation tables: P2.9's (`sim/validation-5593507542a4.csv`, rebuilt from `experiments/validate-sim.yaml` as it was at ba8ebf5) and P4.13b's (`sim/validation-f27264e942ba.csv`).
+- **The limit:** P5.3's `p5-3-failover-4be74dd7b3f5-summary.csv` DIFFERS. It was written on 2026-11-27 by the tool at c907627; card 79 (f44dadd) then added a `cut_calls` column, which a rebuild today adds, empty for P5.3. Every other value is the same. Kept as P5.3 wrote it (the user, 2026-11-28), so `make figures` exits 1.
+Notes:
+- "Regenerates" means from the committed raw files, no reruns (the user, 2026-11-28): the replays, per-file CSVs, live `-waiting`, `-gpu`, `-autoscale` CSVs and `.meta.json` are the record; the runs stay reproducible through the command, commit and system hash in each `.meta.json`.
+- A file counts the same when its bytes are HEAD's or its `git hash-object --path` blob is: the csv module writes `\r\n`, which `core.autocrlf=input` commits as `\n`, while P2.9's table was committed with `\r\n` before that rule.
+- The inventory is E1-E3 and the simulator's validation (`experiments/figures.yaml`). Phase 5 is closed; tag `gate-5`.
+
 ### 2026-11-28 · P5.4 · green (the demo rehearsal: both parts twice in a row, the UI and the browser on laptop 2)
 Command: the practical part as in P5.4c's entry below · the user, on real: `make up`, `make grafana-off`, `make app-forward-lan`, `make demo-runner`, `windows/expose-app-backend.ps1 -Laptop2 192.168.1.144` (laptop 1, admin), `windows/ui-laptop2.ps1 -ProfileName real` and `windows/browser-server.ps1` (laptop 2), LightingService stopped, `make demo-rehearsal PART=infrastructure BROWSER_HOST=192.168.1.144`
 Result:
