@@ -66,6 +66,24 @@ describe('NewTask', () => {
     ]);
   });
 
+  it('shows each scenario as a title and one question, with no files or tools (P6.2)', () => {
+    expect(cards().map((card) => card.querySelector('p')?.textContent?.trim())).toEqual([
+      'What is the total revenue of the North region in sales.csv?',
+      'What changed in the termination clause between contract-2025.txt and contract-2026.txt?',
+      'What is the status of order 1043?',
+    ]);
+    expect(
+      cards().map((card) => card.querySelectorAll('.ag-src, .ag-tools, .ag-tag').length),
+    ).toEqual([0, 0, 0]);
+  });
+
+  it('says how to start, and no longer that the data is fixed (P6.2)', () => {
+    expect(page.querySelector('.ag-hero > p')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Describe a task and attach its files, or start from an example below. The model picks the scenario and ' +
+        'the tool; the numbers come from the tools.',
+    );
+  });
+
   it('fills the composer with a scenario example and rings that card while the text is unchanged', async () => {
     cards()[1].click();
     await fixture.whenStable();

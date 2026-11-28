@@ -21,8 +21,8 @@ import { SCENARIOS } from './scenarios';
         <app-horse size="4x" />
         <h1>What should the agent work on?</h1>
         <p>
-          Describe a task, or start from an example below. Each scenario runs on fixed data with
-          deterministic tools; the model picks the scenario and the tool to call next.
+          Describe a task and attach its files, or start from an example below. The model picks the
+          scenario and the tool; the numbers come from the tools.
         </p>
         <app-composer
           [hero]="true"

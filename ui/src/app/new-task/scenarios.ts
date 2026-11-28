@@ -1,28 +1,23 @@
 import { Scenario } from '../ui/scenario-card';
 
-// The three demo scenarios (README: NewTaskScreen), in this order, with the preview's examples. Tool names are
-// spelled as in the agent code; P2.1 adds the contracts and support tools.
+// The three demo scenarios (README: NewTaskScreen), in this order. Each question is the task suite's
+// (experiments/task-suite.yaml: group-total, termination-diff, status-1043), which the demo answers with the files
+// the runbook attaches (docs/demo-runbook.md), so a picked example works as it stands (P6.2).
 export const SCENARIOS: Scenario[] = [
   {
     icon: 'table',
     title: 'CSV analysis',
-    prompt: 'Which region grew revenue fastest from Q2 to Q3, and by how much?',
-    source: 'sales_2025.csv',
-    tools: ['csv_summary', 'group_by', 'compare'],
+    prompt: 'What is the total revenue of the North region in sales.csv?',
   },
   {
     icon: 'doc',
     title: 'Contracts',
     prompt:
-      'Compare the termination clauses in contract A and contract B. Which one is riskier for us?',
-    source: 'contract_a.md · contract_b.md',
-    tools: ['read_document', 'extract_clauses', 'diff_clauses'],
+      'What changed in the termination clause between contract-2025.txt and contract-2026.txt?',
   },
   {
     icon: 'chat',
     title: 'Support',
-    prompt: 'Order 10482 arrived damaged. Draft a reply that follows our returns policy.',
-    source: 'orders.json · policies.md',
-    tools: ['get_order', 'get_policy', 'draft_reply'],
+    prompt: 'What is the status of order 1043?',
   },
 ];
