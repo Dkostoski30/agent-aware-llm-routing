@@ -25,6 +25,10 @@ How to read an entry:
     - `--scheduling-policy`, `fcfs` (the default) or `priority`, where "requests are handled based on given priority (lower value means earlier handling) and time of arrival deciding any ties": https://docs.vllm.ai/en/latest/cli/serve/#-scheduling-policy ("serve - vLLM"). The same text is on https://docs.vllm.ai/en/latest/configuration/engine_args/#-scheduling-policy ("Engine Arguments - vLLM").
     - The per-request `priority` field (default 0; any other value is an error unless the model is served with priority scheduling) and the `X-Vllm-Priority` header, which overrides it: https://docs.vllm.ai/en/latest/serving/online_serving/openai_compatible_server/ ("OpenAI-Compatible Server - vLLM"), in the Chat API's "Extra parameters" and in "Extra HTTP Headers". The plugin writes the body field (P4.1).
     - These are the latest docs. That the pinned v0.31.0 honours the field is shown by `make priority-check` (P4.1), not by these pages.
+  - Eager and compiled execution (ch. 8's two modes), opened 2026-11-27 on the same page, https://docs.vllm.ai/en/latest/cli/serve/ ("vllm serve"):
+    - `--enforce-eager`, default False: "If True, we will disable CUDA graph and always execute the model in eager mode." Its note: "This disables both torch.compile and CUDA graphs".
+    - `--compilation-config` (`-cc`): "torch.compile and cudagraph capture configuration for the model."
+    - The thesis cites this page as `vllm-serve`, for these two arguments and for `--scheduling-policy`.
 - **OpenAI Chat Completions API reference**, the request format vLLM serves: https://platform.openai.com/docs/api-reference/chat (not opened: the site answered the automated check with HTTP 403; open it by hand).
 
 ## 2. Models and fine-tuning
@@ -34,6 +38,7 @@ How to read an entry:
   - https://huggingface.co/Qwen/Qwen3-0.6B-GPTQ-Int8 (experiments, infrastructure demo, D8)
   - https://huggingface.co/Qwen/Qwen3-1.7B-GPTQ-Int8 (practical demo, D8)
   - https://huggingface.co/Qwen/Qwen3-0.6B (base of the P1.7 adapter)
+  - Sampling, opened 2026-11-27 on the Qwen3-0.6B-GPTQ-Int8 card (bib key `qwen3-card`, cited by appendix Б): "For non-thinking mode, we suggest using Temperature=0.7, TopP=0.8, TopK=20, and MinP=0." The same card recommends a presence penalty of 1.5 for quantized models; no profile sets one.
 - **GPTQ.** E. Frantar, S. Ashkboos, T. Hoefler and 1 more, "GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers", 2022, ICLR 2023. https://arxiv.org/abs/2210.17323
   - For: the Int8 weights that let two replicas fit in 4 GB (D8).
 - **LoRA.** E. J. Hu, Y. Shen, P. Wallis and 5 more, "LoRA: Low-Rank Adaptation of Large Language Models", 2021, ICLR 2022. https://arxiv.org/abs/2106.09685
@@ -49,6 +54,10 @@ How to read an entry:
 - **Pod lifecycle**, termination: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination (the anchor came from the check's summary of the page; the site also lists https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/, not opened)
   - For: drain on scale-down (P4.3).
 - **Container lifecycle hooks**, the preStop hook (P4.3): https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/
+- **Termination of Pods** (opened 2026-11-27 for chapter 2, P6.2): https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/
+  - The termination steps: the 30 s default grace period, the preStop hook before TERM, the one-off 2 s extension, and terminating endpoints marked not ready in EndpointSlices while the kubelet shuts the Pod down.
+- **Pods** (opened 2026-11-27 for chapter 2, P6.2): https://kubernetes.io/docs/concepts/workloads/pods/
+  - "Pods are the smallest deployable units of computing that you can create and manage in Kubernetes"; one or more containers with shared storage and network, always co-located and co-scheduled.
 - **Deployments**: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
 - **Service**: https://kubernetes.io/docs/concepts/services-networking/service/
 - **KEDA** (2.21.0, P3.9a): https://keda.sh/ · https://github.com/kedacore/keda
@@ -221,3 +230,11 @@ Opened 2026-11-20. The systems and papers that this thesis's routing and autosca
   - "Cache-Aware Routing | liteLLM": https://docs.litellm.ai/docs/proxy/cache_aware_routing
     - Session-to-pod stickiness for pods behind a headless Service: "LiteLLM provides session affinity; it does not inspect the contents of each pod's cache or guarantee a cache hit."
   - For this thesis: the common gateway outside Kubernetes-native inference. It has session stickiness, and no view of a pod's cache or a task's progress.
+
+## 12. Experimental design
+
+Added 2026-11-27 for chapter 8 (P6.8). The article page was opened through the DOI, which redirects to the publisher's
+current host; the full text is behind a paywall and was not read.
+
+- **The Williams square.** E. J. Williams, "Experimental Designs Balanced for the Estimation of Residual Effects of Treatments", Australian Journal of Scientific Research, Series A: Physical Sciences 2(2), pp. 149–168, June 1949. https://doi.org/10.1071/CH9490149 (resolves to https://connectsci.au/ch/article/2/2/149/614/Experimental-Designs-Balanced-for-the-Estimation, opened 2026-11-27)
+  - For: the orders of P4.5's and P5.1's files (cards 61, 74 and 75), a balanced Latin square in which each variant runs once in each position and right after every other variant once.

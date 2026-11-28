@@ -15,6 +15,8 @@
 > An LLM agent doesn't make one request. It makes a **chain** of them, and every call resends the whole conversation so far.
 > Today's inference routers match each call's prefix on its own. They don't know which calls belong to one task, how much of the task is left, or whether the live tasks' contexts still fit in the pods' memory. This project gives the cluster that knowledge and measures what it is worth.
 
+**Scope.** The design concerns how an agent's LLM calls are served: where each call runs, how many vLLM pods run, and what happens to a task when a pod leaves. The model and vLLM are not modified. The design assumes a Kubernetes gateway with the Gateway API Inference Extension, vLLM behind it, and agents that send four headers on each call and end their runs. It is not specific to the hardware it was evaluated on: values that depend on the hardware (pool size, KV cache per pod, thresholds, timings, autoscaler targets) are parameters in a [`config/`](config/) profile. Expected steps per task type are estimated from recorded runs, so a new kind of task needs recordings first. The evaluation uses a small testbed (two pods on one laptop GPU, and a simulator calibrated on it), and its results describe the design's behaviour at that scale.
+
 ---
 
 ## Contents
@@ -333,7 +335,7 @@ Files never enter the model's context: tools take them by ID and return compact 
 
 ## The experiments, as designed
 
-This section describes the experiments **as they are meant to run on hardware built for the job**. What they actually ran on, and how the design was scaled down to fit, is in [What it was built and tested on](#what-it-was-built-and-tested-on).
+This section describes the experiments **as they are meant to run on hardware built for the job**. What they actually ran on, a testbed scaled down to one laptop GPU, is in [What it was built and tested on](#what-it-was-built-and-tested-on).
 
 ### Ideal setup
 
@@ -457,7 +459,7 @@ gantt
 
 ## Results so far
 
-All numbers below are measured on the laptop described at the end, with the scaled-down setup. Each comes from a hash-stamped experiment file and is logged in [`experiments/log.md`](experiments/log.md), green or red (Phase 4 entries are on the `feature/phase-4` branch until it is merged).
+All numbers below are measured on the testbed described at the end and describe the design's behaviour at that scale. Each comes from a hash-stamped experiment file and is logged in [`experiments/log.md`](experiments/log.md), green or red (Phase 4 entries are on the `feature/phase-4` branch until it is merged).
 
 ### A small model learned to call tools (Phase 1–2)
 
@@ -639,7 +641,7 @@ The design decisions (D1–D14), every task with its done-when check, and the fa
 
 ## What it was built and tested on
 
-Everything above runs on **one gaming laptop**. The design was scaled down to fit it, and every shortcut is a stated limitation rather than a hidden one.
+The evaluation testbed is **one gaming laptop**. The design is not specific to it; its hardware-dependent values are parameters in a `config/` profile, set here for this machine. Every shortcut below is a stated limitation of the testbed rather than a hidden one.
 
 | | Value |
 |---|---|
