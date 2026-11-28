@@ -30,7 +30,6 @@ import { StepGrid } from './step-grid';
       <div class="ag-column">
         @if (view().run; as run) {
           <app-run-header
-            [title]="run.task"
             [runId]="run.run_id"
             [state]="view().end?.status ?? 'running'"
             [step]="stepInFlight()"

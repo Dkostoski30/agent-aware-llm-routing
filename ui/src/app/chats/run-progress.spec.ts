@@ -93,7 +93,8 @@ describe('RunProgress', () => {
 
   it('shows each step card as it lands, then the answer on the end event', async () => {
     await send({ kind: 'run', data: RUN });
-    expect(text('.ag-run-head h1')).toBe('What is 7 times 8?');
+    // The chat shows the question as the user's message just above, so the header does not repeat it (P6.1).
+    expect(page.querySelector('.ag-run-head h1')).toBeNull();
     expect(text('.ag-now')).toBe('Step 1 · 2 expected');
     expect(cards()).toEqual([
       ['1', 'Waiting for the model', 'ag-step--running'],
@@ -271,7 +272,7 @@ describe('RunProgress given another run', () => {
     streams[1].next({ kind: 'run', data: OTHER });
     streams[1].next({ kind: 'step', data: { ...STEP_1, run_id: OTHER.run_id } });
     await fixture.whenStable();
-    expect(page.querySelector('.ag-run-head h1')?.textContent?.trim()).toBe('What is 2 plus 2?');
+    expect(page.querySelector('.ag-run-meta code')?.textContent?.trim()).toBe(OTHER.run_id);
     expect(asked).toEqual([RUN.run_id, OTHER.run_id]);
   });
 

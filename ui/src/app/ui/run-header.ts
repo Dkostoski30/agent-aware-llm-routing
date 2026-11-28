@@ -1,7 +1,8 @@
 import { Component, input } from '@angular/core';
 import { Status } from './status';
 
-/** The task as a heading, then where the run is (RunHeader card). Running reads "Step 3 · 5 expected": expected
+/** Where the run is (RunHeader card), without the design's task heading: the chat shows the task just above as the
+ * user's message (P6.1). Running reads "Step 3 · 5 expected": expected
  * is x-expected-steps, an estimate, so the wording never promises it. The task type comes with the scenario step
  * (P4.8). The Answer/Steps tabs have no task, at most Phase 6 polish (card 29). No horse here: the answer below
  * trots while the run works, and a page shows one horse (P6.1). */
@@ -10,7 +11,6 @@ import { Status } from './status';
   imports: [Status],
   template: `
     <div class="ag-run-head">
-      <h1>{{ title() }}</h1>
       <div class="ag-run-meta">
         <span class="ag-now">
           @switch (state()) {
@@ -37,7 +37,6 @@ import { Status } from './status';
   styles: ':host { display: contents; }',
 })
 export class RunHeader {
-  readonly title = input.required<string>();
   readonly runId = input.required<string>();
   readonly state = input.required<'running' | 'done' | 'failed'>();
   // The x-step of the call in flight and x-expected-steps; shown while running.
