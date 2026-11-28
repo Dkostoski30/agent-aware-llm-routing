@@ -1,4 +1,4 @@
-.PHONY: test lint docker-gpu k3s gpu-check vllm-run chat-check vllm-pair vllm-stop concurrency-check prefix-check vllm-deploy sim-deploy service-check gateway-check priority-check picker-image agent-deploy agent-check agent-forward app-forward app-forward-lan demo-runner reset-app ui up down grafana grafana-off smoke record convert replay replay-compare experiment experiment-graph experiment-compare experiment-series square-compare warmup-report autoscale-compare autoscale-square pressure context-check pod-removed drain-check failover-check failover-live calibrate cuda-graphs go-no-go finetune-spike lora-check finetune-data heldout finetune task-suite demo-browser demo-rehearsal
+.PHONY: test lint docker-gpu k3s gpu-check vllm-run chat-check vllm-pair vllm-stop concurrency-check prefix-check vllm-deploy sim-deploy service-check gateway-check priority-check picker-image agent-deploy agent-check agent-forward app-forward app-forward-lan demo-runner reset-app ui up down grafana grafana-off smoke record convert replay replay-compare experiment experiment-graph experiment-compare experiment-series square-compare warmup-report figures autoscale-compare autoscale-square pressure context-check pod-removed drain-check failover-check failover-live calibrate cuda-graphs go-no-go finetune-spike lora-check finetune-data heldout finetune task-suite demo-browser demo-rehearsal
 
 # Python tests always exist (schemas/tests); Go tests run once the gateway module exists, the training tests once the
 # training environment is installed (uv sync --locked --project training, P1.7). The UI specs run once, without
@@ -403,6 +403,12 @@ autoscale-compare:
 autoscale-square:
 	@if [ -z "$(SERIES)" ]; then echo "usage: make autoscale-square SERIES=p5-2-real"; exit 2; fi
 	PYTHONPATH=agent:loadgen uv run --locked python -m load_generator.autoscale_square experiments/series/$(SERIES).yaml
+
+# Gate 5 (card 83): every CSV and graph the thesis uses (experiments/figures.yaml) built again from the committed
+# results into a temporary folder, no cluster, and held to HEAD's copy as git would store it. One line per file, same,
+# DIFFERS or MISSING, then the count; exit 1 unless every file is the same.
+figures:
+	PYTHONPATH=agent:loadgen uv run --locked python experiments/figures.py experiments/figures.yaml
 
 # Where runs' first calls went while a pod KEDA added was new, per variant of an experiment whose variants all run the
 # plugin (P4.2): <RESULT>-warmup.csv and <RESULT>-warmup-pods.csv beside its files, from the files alone (no cluster).

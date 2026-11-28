@@ -1,0 +1,31 @@
+# Gate 5 (docs/task-cards/83-gate-5-figures.md): the results the thesis uses, whose CSVs and graphs make figures builds
+# again from the committed files and compares with HEAD's copies. The inputs only; each tool's own rule names what it
+# writes. The thesis's results are E1-E3 and the simulator's validation (the user, 2026-11-28).
+
+# Each file's graph, then the square's CSV, or with an autoscale section the autoscale and square CSVs.
+series:
+  # E1, the headline square: round-robin, default, upstream's session-affinity-filter, the plugin (P5.1b, card 74).
+  - experiments/series/p5-1b.yaml
+  # E1, the ablation square: the plugin and the plugin with one rule off each (P5.1c, card 75).
+  - experiments/series/p5-1c.yaml
+  # E2 on real 1<->2 and on the simulator up to 8 pods (P5.2, card 76).
+  - experiments/series/p5-2-real.yaml
+  - experiments/series/p5-2-sim.yaml
+
+# A single file's graph: E2's replays with a scale-down in them (P5.2, card 76).
+experiments:
+  - experiments/p5-2-scale-down-real.yaml
+  - experiments/p5-2-scale-down-sim.yaml
+
+# The summary over the file's seeds: E3, the pod killed mid-replay (P5.3, card 77; P5.3b, card 79).
+failover:
+  - experiments/p5-3-failover.yaml
+  - experiments/p5-3b-failover.yaml
+
+# The simulator against real pods, sim/validation-<hash>.csv.
+validation:
+  # P2.9's table, the simulator validated for Gate 2, from the file as it ran then (it hashed 5593507542a4).
+  - experiment: experiments/validate-sim.yaml
+    commit: ba8ebf5
+  # P4.13b's table on compiled pods, the remapped simulator the E2 sim runs use.
+  - experiment: experiments/validate-sim.yaml
