@@ -35,13 +35,22 @@ class AppConfig:
     kv_cache_tokens: int
     # The cache pressure the panel shows in the warning colour from (P4.11).
     pressure_warn: float
+    # How far back the panel's RemainingWork chart reaches (P5.4b).
+    history_seconds: int
+    # The most vLLM pods the profile runs: autoscaling.max_replicas where it scales, else its
+    # replicas; the top of the chart's pod scale (P5.4b).
+    pods_max: int
 
 
 def load_config(path: Path) -> AppConfig:
-    """Reads the app section of a profile, agent.max_files, monitoring.scrape_interval_seconds and
-    model.kv_cache_tokens; a missing key raises KeyError."""
+    """Reads the app section of a profile, agent.max_files, monitoring.scrape_interval_seconds,
+    model.kv_cache_tokens, replicas and autoscaling.max_replicas where the profile has an
+    autoscaling section; a missing key raises KeyError."""
     profile = yaml.safe_load(path.read_text())
     app = profile["app"]
+    pods_max: int = profile["replicas"]
+    if "autoscaling" in profile:
+        pods_max = max(pods_max, profile["autoscaling"]["max_replicas"])
     return AppConfig(
         session_ttl_seconds=app["session_ttl_seconds"],
         scrypt=ScryptParams(n=app["scrypt"]["n"], r=app["scrypt"]["r"], p=app["scrypt"]["p"]),
@@ -52,6 +61,8 @@ def load_config(path: Path) -> AppConfig:
         cluster_poll_seconds=profile["monitoring"]["scrape_interval_seconds"],
         kv_cache_tokens=profile["model"]["kv_cache_tokens"],
         pressure_warn=app["pressure_warn"],
+        history_seconds=app["history_seconds"],
+        pods_max=pods_max,
     )
 
 

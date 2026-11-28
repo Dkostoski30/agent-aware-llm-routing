@@ -44,6 +44,8 @@ def make_client(tmp_path: Path) -> TestClient:
         cluster_poll_seconds=5,
         kv_cache_tokens=4384,
         pressure_warn=1.0,
+        history_seconds=300,
+        pods_max=2,
     )
 
     def refuse(request: httpx.Request) -> httpx.Response:

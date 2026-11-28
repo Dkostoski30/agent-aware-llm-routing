@@ -69,6 +69,8 @@ def make_config() -> AppConfig:
         cluster_poll_seconds=POLL_SECONDS,
         kv_cache_tokens=1000,
         pressure_warn=1.0,
+        history_seconds=300,
+        pods_max=2,
     )
 
 

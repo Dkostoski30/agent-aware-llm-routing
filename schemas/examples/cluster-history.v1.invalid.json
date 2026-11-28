@@ -1,0 +1,18 @@
+{
+  "step_seconds": 5,
+  "pods_max": 2,
+  "remaining": [
+    0,
+    0,
+    3,
+    null,
+    12
+  ],
+  "pods": [
+    2,
+    2,
+    2,
+    2,
+    1
+  ]
+}

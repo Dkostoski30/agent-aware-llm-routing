@@ -141,7 +141,7 @@ def create_app(
         return user.id
 
     app.include_router(chats.router(config, runtime, clock, use_conn, Depends(current_user_id)))
-    app.include_router(cluster.router(prometheus, config, Depends(current_user_id)))
+    app.include_router(cluster.router(prometheus, config, clock, Depends(current_user_id)))
     app.include_router(demo.router(demo_controls, config, Depends(current_user_id)))
 
     @app.post("/auth/register", status_code=201)

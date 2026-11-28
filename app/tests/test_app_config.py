@@ -96,3 +96,29 @@ def test_a_demo_pattern_that_is_not_a_replay_pattern_raises(tmp_path: Path) -> N
     path.write_text(yaml.safe_dump(profile))
     with pytest.raises(KeyError, match="tidal"):
         load_demo_config(path)
+
+
+@pytest.mark.parametrize("profile", PROFILES)
+def test_the_history_window_is_whole_polls(profile: str) -> None:
+    """The chart's history is one value per scrape (P5.4b): its window must hold a whole number of
+    them, and the design's 'last 5 min' is 300 s."""
+    config = load_config(CONFIG_DIR / f"{profile}.yaml")
+    assert config.history_seconds == 300
+    assert config.history_seconds % config.cluster_poll_seconds == 0
+
+
+@pytest.mark.parametrize(
+    ("profile", "pods"), [("real", 2), ("real-plain", 2), ("sim", 8), ("demo", 1)]
+)
+def test_the_pod_scale_tops_at_the_most_pods_the_profile_runs(profile: str, pods: int) -> None:
+    """autoscaling.max_replicas where the profile scales, else its fixed replicas (demo has no
+    autoscaling section)."""
+    assert load_config(CONFIG_DIR / f"{profile}.yaml").pods_max == pods
+
+
+def test_a_profile_with_fewer_max_replicas_than_replicas_tops_at_replicas(tmp_path: Path) -> None:
+    profile = yaml.safe_load((CONFIG_DIR / "sim.yaml").read_text())
+    profile["autoscaling"]["max_replicas"] = 1
+    path = tmp_path / "fewer.yaml"
+    path.write_text(yaml.safe_dump(profile))
+    assert load_config(path).pods_max == profile["replicas"]

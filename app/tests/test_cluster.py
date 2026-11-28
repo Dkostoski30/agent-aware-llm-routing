@@ -18,6 +18,7 @@ from app_backend.app import create_app
 from app_backend.cluster import (
     ACTIVE_QUERY,
     CONTEXT_QUERY,
+    READY_PODS_QUERY,
     REMAINING_QUERY,
     RUNNING_QUERY,
     WAITING_QUERY,
@@ -44,6 +45,10 @@ PASSWORD = "a long enough password"
 POD_A = "vllm-568fc4b669-c9kb2"
 POD_B = "vllm-568fc4b669-fgdgm"
 TOKEN = "service-account-token-1"
+# The chart's window: 4 polls, so a history has 5 values; the fake clock reads NOW.
+HISTORY_SECONDS = 20
+PODS_MAX = 3
+NOW = 1000.0
 # The pod rule Grafana's pressure panel keeps on kube-state-metrics, the one the app keeps on the
 # Kubernetes API: Ready and not being deleted.
 VLLM_PODS = 'namespace="default",pod=~"vllm-[a-z0-9]+-[a-z0-9]+"'
@@ -58,16 +63,31 @@ def sample(labels: dict[str, str], value: float) -> dict[str, Any]:
 
 
 class FakePrometheus:
-    """GET /api/v1/query answered from answers, keyed by the query; down answers 503."""
+    """GET /api/v1/query answered from answers, keyed by the query, and /api/v1/query_range from
+    ranges, a series' samples keyed by the query (no key: no series); down answers 503."""
 
     def __init__(self) -> None:
         self.answers: dict[str, Vector] = {}
+        self.ranges: dict[str, list[tuple[float, float]]] = {}
         self.down = False
         self.queries: list[str] = []
+        self.range_params: list[dict[str, str]] = []
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         if self.down:
             return httpx.Response(503, text="Service Unavailable")
+        if request.url.path == "/api/v1/query_range":
+            params = dict(request.url.params)
+            self.range_params.append(params)
+            samples = self.ranges.get(params["query"])
+            series = (
+                []
+                if samples is None
+                else [{"metric": {}, "values": [[ts, str(value)] for ts, value in samples]}]
+            )
+            return httpx.Response(
+                200, json={"status": "success", "data": {"resultType": "matrix", "result": series}}
+            )
         assert request.url.path == "/api/v1/query"
         query = request.url.params["query"]
         self.queries.append(query)
@@ -127,6 +147,8 @@ def make_config() -> AppConfig:
         cluster_poll_seconds=POLL_SECONDS,
         kv_cache_tokens=KV_CACHE_TOKENS,
         pressure_warn=PRESSURE_WARN,
+        history_seconds=HISTORY_SECONDS,
+        pods_max=PODS_MAX,
     )
 
 
@@ -177,7 +199,7 @@ def client(
     reader = make_reader(
         httpx.MockTransport(prometheus.handle), httpx.MockTransport(kubernetes.handle), token
     )
-    app = create_app(make_config(), tmp_path / "app.db", no_runtime(), reader, lambda: 1000.0)
+    app = create_app(make_config(), tmp_path / "app.db", no_runtime(), reader, lambda: NOW)
     return TestClient(app, base_url="https://testserver")
 
 
@@ -393,7 +415,7 @@ def test_a_server_unreachable_is_503(
     }
     transports[down] = httpx.MockTransport(unreachable)
     reader = make_reader(transports["prometheus"], transports["kubernetes"], token)
-    app = create_app(make_config(), tmp_path / "app.db", no_runtime(), reader, lambda: 1000.0)
+    app = create_app(make_config(), tmp_path / "app.db", no_runtime(), reader, lambda: NOW)
     client = TestClient(app, base_url="https://testserver")
     log_in(client)
     assert client.get("/cluster").status_code == 503
@@ -411,7 +433,7 @@ def test_a_service_account_without_its_role_is_a_bug_not_an_outage(
     reader = make_reader(
         httpx.MockTransport(prometheus.handle), httpx.MockTransport(forbidden), token
     )
-    app = create_app(make_config(), tmp_path / "app.db", no_runtime(), reader, lambda: 1000.0)
+    app = create_app(make_config(), tmp_path / "app.db", no_runtime(), reader, lambda: NOW)
     client = TestClient(app, base_url="https://testserver")
     log_in(client)
     with pytest.raises(httpx.HTTPStatusError, match="403 Forbidden"):
@@ -559,3 +581,109 @@ def test_make_down_removes_the_apps_access_with_it() -> None:
         ("RoleBinding", "rolebinding"),
     ):
         assert f"{short}/{objects[kind]['metadata']['name']}" in down
+
+
+# GET /cluster/history: the RemainingWork chart (P5.4b, card 81)
+
+HISTORY_SCHEMA = REPO_ROOT / "schemas" / "cluster-history.v1.json"
+
+
+def test_the_ready_pod_count_is_grafanas_pressure_rule() -> None:
+    """The chart's pod line counts the pods Grafana's cache-pressure panel divides by: Ready and
+    not being deleted."""
+    assert f"count({READY_QUERY} unless on (pod) {DELETING_QUERY})" == READY_PODS_QUERY
+
+
+def test_the_history_is_two_range_queries_over_the_window_at_the_poll_step(
+    client: TestClient, prometheus: FakePrometheus
+) -> None:
+    """The window ends at the last whole step before now and holds history_seconds before it, one
+    value per scrape; the remaining work is Grafana's panel's query word for word."""
+    log_in(client)
+    assert client.get("/cluster/history").status_code == 200
+    assert prometheus.range_params == [
+        {"query": REMAINING_QUERY, "start": "980", "end": "1000", "step": "5"},
+        {"query": READY_PODS_QUERY, "start": "980", "end": "1000", "step": "5"},
+    ]
+
+
+def test_the_history_maps_each_step_oldest_first(
+    client: TestClient, prometheus: FakePrometheus
+) -> None:
+    log_in(client)
+    prometheus.ranges = {
+        REMAINING_QUERY: [(980, 0), (985, 3), (990, 7), (995, 12), (1000, 9)],
+        READY_PODS_QUERY: [(980, 2), (985, 2), (990, 1), (995, 1), (1000, 2)],
+    }
+    response = client.get("/cluster/history")
+    assert response.json() == {
+        "step_seconds": POLL_SECONDS,
+        "pods_max": PODS_MAX,
+        "remaining": [0, 3, 7, 12, 9],
+        "pods": [2, 2, 1, 1, 2],
+    }
+
+
+def test_a_step_with_no_sample_is_none_of_it(
+    client: TestClient, prometheus: FakePrometheus
+) -> None:
+    """An empty sum or count is none (no run active, no pod ready), so a missing step reads 0, as
+    /cluster reads an empty sum; a query with no series at all reads 0 everywhere."""
+    log_in(client)
+    prometheus.ranges = {REMAINING_QUERY: [(985, 3), (1000, 9)]}
+    body = client.get("/cluster/history").json()
+    assert body["remaining"] == [0, 3, 0, 0, 9]
+    assert body["pods"] == [0, 0, 0, 0, 0]
+
+
+def test_the_window_ends_at_the_last_whole_step(
+    tmp_path: Path, prometheus: FakePrometheus, kubernetes: FakeKubernetes, token: list[str]
+) -> None:
+    """Steps on whole multiples of the scrape interval, so two reads a second apart ask for the same
+    steps and the chart does not shift between them."""
+    reader = make_reader(
+        httpx.MockTransport(prometheus.handle), httpx.MockTransport(kubernetes.handle), token
+    )
+    app = create_app(make_config(), tmp_path / "app.db", no_runtime(), reader, lambda: 1003.7)
+    client = TestClient(app, base_url="https://testserver")
+    log_in(client)
+    client.get("/cluster/history")
+    assert (prometheus.range_params[0]["start"], prometheus.range_params[0]["end"]) == (
+        "980",
+        "1000",
+    )
+
+
+def test_the_history_follows_the_schema(client: TestClient, prometheus: FakePrometheus) -> None:
+    """Contract test (D12)."""
+    log_in(client)
+    prometheus.ranges = {REMAINING_QUERY: [(990, 4)], READY_PODS_QUERY: [(980, 2), (1000, 1)]}
+    body = client.get("/cluster/history").json()
+    schema = json.loads(HISTORY_SCHEMA.read_text())
+    assert list(Draft202012Validator(schema).iter_errors(body)) == []
+    assert len(body["remaining"]) == len(body["pods"]) == HISTORY_SECONDS // POLL_SECONDS + 1
+
+
+def test_prometheus_down_is_503_for_the_history_too(
+    client: TestClient, prometheus: FakePrometheus
+) -> None:
+    log_in(client)
+    prometheus.down = True
+    response = client.get("/cluster/history")
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Prometheus did not answer", "poll_seconds": POLL_SECONDS}
+
+
+def test_the_history_asks_kubernetes_nothing(
+    client: TestClient, prometheus: FakePrometheus, kubernetes: FakeKubernetes
+) -> None:
+    log_in(client)
+    client.get("/cluster/history")
+    assert kubernetes.requests == []
+
+
+def test_logged_out_history_is_401_and_asks_prometheus_nothing(
+    client: TestClient, prometheus: FakePrometheus
+) -> None:
+    assert client.get("/cluster/history").status_code == 401
+    assert prometheus.range_params == []

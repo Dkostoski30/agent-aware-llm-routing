@@ -458,6 +458,9 @@ app:
   # fills the ready pods' KV cache on paper, and P4.9's median first token bent there (0.4 s under 0.75, 1.7 s at
   # 1-1.25 on the real-pod replays).
   pressure_warn: 1.0
+  # How far back the cluster panel's RemainingWork chart reaches (P5.4b): the design's "last 5 min"
+  # (docs/design-system/components/RemainingWork), long enough for a burst and the pod a kill replaces (~2-3 min).
+  history_seconds: 300
   # The cluster panel's two demo buttons (P4.6a): Start replays the recorded demo trace with one of these patterns, Kill
   # force-deletes a vLLM pod, both run on the host by make demo-runner, which the app backend asks.
   demo_controls:

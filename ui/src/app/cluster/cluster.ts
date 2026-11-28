@@ -28,3 +28,15 @@ export interface ClusterDown {
 }
 
 export const CLUSTER_API = '/api/cluster';
+
+/** The body of the app backend's GET /cluster/history (P5.4b, schemas/cluster-history.v1.json): the remaining work
+ * and the ready pods, one value per step_seconds from the oldest, for RemainingWork's chart; pods_max tops the pod
+ * scale. */
+export interface ClusterHistory {
+  step_seconds: number;
+  pods_max: number;
+  remaining: number[];
+  pods: number[];
+}
+
+export const CLUSTER_HISTORY_API = '/api/cluster/history';

@@ -3,7 +3,7 @@ import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { Auth } from '../auth/auth';
 import { CachePressure } from './cache-pressure';
-import { CLUSTER_API, ClusterDown, ClusterView } from './cluster';
+import { CLUSTER_API, CLUSTER_HISTORY_API, ClusterDown, ClusterHistory, ClusterView } from './cluster';
 import { DemoControls } from './demo-controls';
 import { PodCard } from './pod-card';
 import { RemainingWork } from './remaining-work';
@@ -24,7 +24,7 @@ import { RemainingWork } from './remaining-work';
           The cluster numbers could not be read.{{ lost === 'stopped' ? ' Reload the page to try again.' : '' }}
         </p>
       } @else if (view(); as view) {
-        <app-remaining-work [steps]="view.remaining_work" [runs]="view.active_runs" />
+        <app-remaining-work [steps]="view.remaining_work" [runs]="view.active_runs" [history]="history()" />
         <app-cache-pressure [pressure]="view.cache_pressure" [warn]="view.pressure_warn" />
         <section class="ag-psec">
           <h3 class="ag-psec-title">Pods</h3>
@@ -60,7 +60,10 @@ export class ClusterPanel {
   protected readonly view = signal<ClusterView | null>(null);
   // 'retrying': the last read failed and another is due; 'stopped': it failed and nothing said when to ask again.
   protected readonly lost = signal<'retrying' | 'stopped' | null>(null);
+  // RemainingWork's chart (card 81), read after each answer of the cluster; null hides only the chart.
+  protected readonly history = signal<ClusterHistory | null>(null);
   private request: Subscription | undefined;
+  private historyRequest: Subscription | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private pollSeconds: number | undefined;
 
@@ -79,6 +82,7 @@ export class ClusterPanel {
    * is dropped with the timer, and the interval starts again from this read's answer. */
   protected readNow(): void {
     this.request?.unsubscribe();
+    this.historyRequest?.unsubscribe();
     clearTimeout(this.timer);
     this.read();
   }
@@ -88,6 +92,7 @@ export class ClusterPanel {
       next: (view) => {
         this.view.set(view);
         this.lost.set(null);
+        this.readHistory();
         this.again(view.poll_seconds);
       },
       error: (error: HttpErrorResponse) => {
@@ -103,6 +108,14 @@ export class ClusterPanel {
     });
   }
 
+  /** After the cluster answered, so a panel that cannot read the cluster asks for no history either. */
+  private readHistory(): void {
+    this.historyRequest = this.http.get<ClusterHistory>(CLUSTER_HISTORY_API).subscribe({
+      next: (history) => this.history.set(history),
+      error: () => this.history.set(null),
+    });
+  }
+
   private again(seconds: number): void {
     this.pollSeconds = seconds;
     this.timer = setTimeout(() => this.read(), seconds * 1000);
@@ -112,8 +125,10 @@ export class ClusterPanel {
    * ahead of the view, so a failed read needs no clearing of its own. */
   private stop(): void {
     this.request?.unsubscribe();
+    this.historyRequest?.unsubscribe();
     clearTimeout(this.timer);
     this.view.set(null);
     this.lost.set(null);
+    this.history.set(null);
   }
 }

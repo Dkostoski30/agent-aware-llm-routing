@@ -22,6 +22,7 @@ SCHEMA_NAMES = [
     "run-events.v1",
     "run-calls.v1",
     "cluster.v1",
+    "cluster-history.v1",
     "demo.v1",
 ]
 REMOVE = object()
@@ -413,6 +414,32 @@ def test_cluster_pod_rules(field: str, value: object, accepted: bool) -> None:
     body = valid_example("cluster.v1")
     body["pods"] = [with_change(body["pods"][0], field, value)]
     assert validator_for("cluster.v1").is_valid(body) is accepted
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "accepted"),
+    [
+        ("remaining", [0], True),
+        ("pods", [2], True),
+        ("step_seconds", 0, False),
+        ("step_seconds", 2.5, False),
+        ("step_seconds", REMOVE, False),
+        ("pods_max", 0, False),
+        ("pods_max", REMOVE, False),
+        ("remaining", [], False),
+        ("remaining", [-1], False),
+        ("remaining", [1.5], False),
+        ("remaining", [None], False),
+        ("remaining", REMOVE, False),
+        ("pods", [], False),
+        ("pods", [-1], False),
+        ("pods", REMOVE, False),
+        ("queue", [1], False),
+    ],
+)
+def test_cluster_history_rules(field: str, value: object, accepted: bool) -> None:
+    body = with_change(valid_example("cluster-history.v1"), field, value)
+    assert validator_for("cluster-history.v1").is_valid(body) is accepted
 
 
 DISABLED = {

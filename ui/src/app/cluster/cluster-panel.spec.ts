@@ -4,8 +4,9 @@ import { Component, computed, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Auth } from '../auth/auth';
+import historySchema from '../../../../schemas/cluster-history.v1.json';
 import clusterSchema from '../../../../schemas/cluster.v1.json';
-import { CLUSTER_API, ClusterPod, ClusterView } from './cluster';
+import { CLUSTER_API, CLUSTER_HISTORY_API, ClusterHistory, ClusterPod, ClusterView } from './cluster';
 import { ClusterPanel } from './cluster-panel';
 import { DemoControls } from './demo-controls';
 
@@ -33,6 +34,7 @@ const VIEW: ClusterView = {
   poll_seconds: 5,
   pods: [READY, STARTING],
 };
+const HISTORY: ClusterHistory = { step_seconds: 5, pods_max: 2, remaining: [0, 3, 7], pods: [2, 1, 2] };
 const ANA = { id: 1, email: 'ana@example.com' };
 
 describe('ClusterPanel', () => {
@@ -58,8 +60,10 @@ describe('ClusterPanel', () => {
     fixture.detectChanges();
   }
 
-  function answer(view: ClusterView = VIEW) {
+  // The cluster's answer, and the history read that follows it (card 81).
+  function answer(view: ClusterView = VIEW, history: ClusterHistory = HISTORY) {
     http.expectOne(CLUSTER_API).flush(view);
+    http.expectOne(CLUSTER_HISTORY_API).flush(history);
     fixture.detectChanges();
   }
 
@@ -239,6 +243,75 @@ describe('ClusterPanel', () => {
     fixture.destroy();
     vi.advanceTimersByTime(60_000);
     http.expectNone(CLUSTER_API);
+  });
+
+  const chart = () => page.querySelector('.ag-spark');
+
+  it('reads the history after each read of the cluster and draws it under the remaining work (card 81)', () => {
+    logIn();
+    answer();
+    expect(chart()).not.toBeNull();
+    expect(page.querySelector('.ag-rw-legend')?.textContent).toContain('Pods, 0 to 2');
+    vi.advanceTimersByTime(5_000);
+    answer(VIEW, { ...HISTORY, pods_max: 4 });
+    expect(page.querySelector('.ag-rw-legend')?.textContent).toContain('Pods, 0 to 4');
+  });
+
+  it('hides only the chart when the history cannot be read, and keeps the pods and numbers', () => {
+    logIn();
+    answer();
+    expect(chart()).not.toBeNull();
+    vi.advanceTimersByTime(5_000);
+    http.expectOne(CLUSTER_API).flush(VIEW);
+    http
+      .expectOne(CLUSTER_HISTORY_API)
+      .flush({ detail: 'Prometheus did not answer', poll_seconds: 5 }, { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+    expect(chart()).toBeNull();
+    expect(steps()).toBe('7');
+    expect(pods().length).toBe(2);
+    expect(text()).not.toContain('could not be read');
+  });
+
+  it('asks for no history when the cluster itself could not be read', () => {
+    logIn();
+    http
+      .expectOne(CLUSTER_API)
+      .flush({ detail: 'Prometheus did not answer', poll_seconds: 5 }, { status: 503, statusText: 'Service Unavailable' });
+    fixture.detectChanges();
+    http.expectNone(CLUSTER_HISTORY_API);
+  });
+
+  it('drops a history read in flight when a press is answered, and reads both again', () => {
+    logIn();
+    http.expectOne(CLUSTER_API).flush(VIEW);
+    fixture.detectChanges();
+    const stale = http.expectOne(CLUSTER_HISTORY_API);
+    pressDemo();
+    expect(stale.cancelled).toBe(true);
+    answer();
+    expect(chart()).not.toBeNull();
+  });
+
+  it('forgets the history on logout, so the next user never sees the last one', () => {
+    logIn();
+    answer();
+    auth.forget();
+    fixture.detectChanges();
+    expect(chart()).toBeNull();
+    logIn();
+    http.expectOne(CLUSTER_API).flush(VIEW);
+    fixture.detectChanges();
+    expect(chart()).toBeNull();
+    http.expectOne(CLUSTER_HISTORY_API).flush(HISTORY);
+    fixture.detectChanges();
+    expect(chart()).not.toBeNull();
+  });
+
+  // Contract test (D12): the UI's history type has exactly the fields schemas/cluster-history.v1.json defines.
+  it('reads the fields that schemas/cluster-history.v1.json defines', () => {
+    expect(Object.keys(HISTORY).sort()).toEqual(Object.keys(historySchema.properties).sort());
+    expect([...historySchema.required].sort()).toEqual(Object.keys(HISTORY).sort());
   });
 
   // Contract test (D12): the UI's types have exactly the fields schemas/cluster.v1.json defines, all required.

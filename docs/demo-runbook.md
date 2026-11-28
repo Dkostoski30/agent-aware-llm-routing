@@ -87,6 +87,8 @@ In the browser, `http://localhost:4200`:
 3. About a minute in, press **Kill pod** on the pod offered first. Its runs go on on the other pod; a call the kill cut
    is sent again. The Deployment starts a replacement, Ready in ~2-3 min.
 4. The caption ends at `Replay done: 20 of 20 finished` once the last run ends.
+5. The Remaining work chart shows the last 5 min: the area is the replay's work rising and falling, the dashed line
+   the ready pods, down to 1 at the kill and back to 2 when the replacement is Ready.
 
 Rehearsal of this part, with the four terminals above running:
 

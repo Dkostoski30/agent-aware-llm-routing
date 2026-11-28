@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Dkostoski30/agent-aware-llm-routing/schemas/cluster-history.v1.json",
+  "title": "Cluster history v1",
+  "description": "Body of GET /cluster/history on the app backend (P5.4b, card 81): the remaining work and the ready vLLM pods over the profile's app.history_seconds, one value per step from the oldest, for the cluster panel's RemainingWork chart (D14). Prometheus range queries, the remaining work word for word Grafana's panel. remaining and pods have the same length, which JSON Schema cannot say; the app's tests hold it.",
+  "type": "object",
+  "properties": {
+    "step_seconds": {
+      "description": "Seconds between two values: the profile's Prometheus scrape interval, since nothing changes between two scrapes.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "pods_max": {
+      "description": "The most vLLM pods the profile can run (autoscaling.max_replicas, else replicas): the top of the chart's pod scale.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "remaining": {
+      "description": "sum(thesis_remaining_work) at each step (D2, P3.8); 0 where no run was active, as an empty sum means.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "integer", "minimum": 0 }
+    },
+    "pods": {
+      "description": "The vLLM pods Ready and not being deleted at each step, by Grafana's cache-pressure rule on kube-state-metrics; 0 where none was, as an empty count means.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "integer", "minimum": 0 }
+    }
+  },
+  "required": ["step_seconds", "pods_max", "remaining", "pods"],
+  "additionalProperties": false
+}

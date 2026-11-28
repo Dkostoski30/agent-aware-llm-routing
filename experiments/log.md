@@ -13,6 +13,22 @@ Notes: <surprises, decisions, what changed>
 
 ---
 
+### 2026-11-28 · P5.4b · green (the design's RemainingWork chart in the panel, from GET /cluster/history; closed by the user)
+Command: tests first (Claude: app 210, schemas 297, UI cluster specs 67; 10 of 10 app and 13 of 13 UI rule-line changes caught; `make lint`) · the user, on real after a restart: `make up`, `make app-forward`, `make ui PROFILE=real`, `make demo-runner`, the panel watched while it ran. Then Claude, read only: the app's log, `free -m`, the pods
+Result:
+- The user closed it green (2026-11-28). The app's log over 15 min: 53 of 53 `GET /cluster/history` answered 200, and 53 of 54 `GET /cluster`.
+- The one 503 (18:00:33 local) was `Kubernetes did not answer`: the pod list's read ran past its 5 s timeout (`ReadTimeout`), so the panel showed "The cluster numbers could not be read." for one read and the next one worked. kubectl's port-forward logged a `broken pipe` the same second, the browser side hanging up on that request.
+Notes:
+- **Cause: memory.** WSL is capped at 10 GB (`.wslconfig`); with both vLLM pods loaded it had 92 MB free, 1.2 GB available and 2.2 GB in swap, so k3s's API server answered late. Before the restart, IntelliJ held 1.4 GB on Windows and LightingService (P4.13d's blocker) was running.
+- **For P5.4's run:** its rehearsal counts "could not be read" as a failure caption, so one such slow read fails a round. The user chose to move the UI and its browser to the second laptop (Windows, no WSL), not yet planned.
+
+### 2026-11-28 · P5.4a · green (the panel follows Start and Kill: pods from the Kubernetes API, a read at once after a press; closed by the user)
+Command: tests first (Claude: app 192, UI cluster specs 49, rehearsal 72; 10 of 10 app and 4 of 4 UI changes caught; `make lint`) · the user: `make test`, `make lint`, the live check on real (Start, Kill) and the commit 0b7582c
+Result:
+- Closed green by the user (2026-11-28) after the live check; what the panel showed was not written down.
+Notes:
+- 0b7582c also holds `experiments/results/replays/demo-steady-20261127T115721.jsonl`, the replay from the user's first Start press.
+
 ### 2026-11-27 · P5.3b · green (with the pod's containers stopped at once, the kill cut 4 to 13 calls per replay; retry-on sent every cut call again and completed 200 of 200 runs, retry-off 178 of 200)
 Command: Claude: card 79, tests first (`loadgen/tests/test_failover.py` +20, mutation-checked on the rule lines; `experiments/tests/test_p5_3b.py` 2; 2,129 Python tests in loadgen, experiments and schemas passed, ruff and mypy on the changed files; the user skipped `make test` and `make lint` for the night) · the user, one block: commits 32c1d2e (P5.3's results) and f44dadd (this card's code), `sudo -v` and its keep-alive, `make down`, `make up PROFILE=sim`, `make failover-check EXPERIMENT=experiments/p5-3b-failover.yaml` (2026-11-27 02:58 to 05:31 local, 12 replays in one go). File hash 2e206d51b141, system hash 0be0c2c5a784 and commit f44dadd at all four seeds, only result files uncommitted. Then Claude, read only: the four `.meta.json`, `p5-3b-failover-2e206d51b141-summary.csv`, the replay lines and logs, P5.3's no-kill replays.
 Result:

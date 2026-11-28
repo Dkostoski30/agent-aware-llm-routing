@@ -39,6 +39,16 @@ ACTIVE_QUERY = "sum(thesis_active_runs)"
 # The prompt tokens of every active run's latest call (P4.10), the agent runtime's and the
 # replayer's alike.
 CONTEXT_QUERY = "sum(thesis_context_tokens)"
+# The vllm Deployment's pods in kube-state-metrics' labels: vllm-<ReplicaSet hash>-<suffix>. PromQL
+# regexes match the whole label, so the picker's vllm-pool-epp-<hash>-<suffix> does not.
+VLLM_PODS = 'namespace="default",pod=~"vllm-[a-z0-9]+-[a-z0-9]+"'
+# The ready pods over time for the RemainingWork chart (P5.4b): Ready and not being deleted, the
+# pods Grafana's cache-pressure panel divides by. Only Prometheus has their history; the pod cards
+# still read the Kubernetes API (card 80).
+READY_PODS_QUERY = (
+    f'count(kube_pod_status_ready{{{VLLM_PODS},condition="true"}} == 1'
+    f" unless on (pod) kube_pod_deletion_timestamp{{{VLLM_PODS}}})"
+)
 PROMETHEUS_DOWN = "Prometheus did not answer"
 KUBERNETES_DOWN = "Kubernetes did not answer"
 
@@ -81,6 +91,15 @@ class Cluster(BaseModel):
     pressure_warn: float
     poll_seconds: int
     pods: list[Pod]
+
+
+class History(BaseModel):
+    """schemas/cluster-history.v1.json (P5.4b)."""
+
+    step_seconds: int
+    pods_max: int
+    remaining: list[int]
+    pods: list[int]
 
 
 def pod_state(phase: str, *, ready: bool, deleting: bool) -> PodState:
@@ -186,30 +205,71 @@ class ClusterReader:
             pods=pods,
         )
 
+    def _range(self, query: str, start: int, end: int, step: int) -> dict[int, int]:
+        """One range query's single series as {unix second: value}; no series is {}. Every query
+        here is a sum or a count with no by, so it has at most one series."""
+        response = _get(
+            self._http,
+            PROMETHEUS_DOWN,
+            "/api/v1/query_range",
+            params={"query": query, "start": str(start), "end": str(end), "step": str(step)},
+        )
+        return {
+            round(float(ts)): int(float(value))
+            for series in response.json()["data"]["result"]
+            for ts, value in series["values"]
+        }
 
-def router(reader: ClusterReader, config: AppConfig, use_user_id: Any) -> APIRouter:
-    """GET /cluster for logged-in users. use_user_id is app.py's dependency (401 without a
-    session); the id itself is not needed, since every user sees the same cluster."""
+    def history(self, config: AppConfig, now: float) -> History:
+        """The remaining work and the ready pods over history_seconds, at the scrape interval. The
+        window ends at the last whole step, so two reads within one step ask for the same steps. A
+        step with no sample is 0: an empty sum or count means none (no run active, no pod ready)."""
+        step = config.cluster_poll_seconds
+        end = int(now) // step * step
+        start = end - config.history_seconds
+        steps = range(start, end + 1, step)
+        remaining = self._range(REMAINING_QUERY, start, end, step)
+        pods = self._range(READY_PODS_QUERY, start, end, step)
+        return History(
+            step_seconds=step,
+            pods_max=config.pods_max,
+            remaining=[remaining.get(s, 0) for s in steps],
+            pods=[pods.get(s, 0) for s in steps],
+        )
+
+
+def router(
+    reader: ClusterReader, config: AppConfig, clock: Callable[[], float], use_user_id: Any
+) -> APIRouter:
+    """GET /cluster and GET /cluster/history for logged-in users. use_user_id is app.py's
+    dependency (401 without a session); the id itself is not needed, since every user sees the
+    same cluster. clock gives unix seconds, where the history's window ends."""
     cluster = APIRouter()
     UserId = Annotated[int, use_user_id]
 
+    def unavailable(error: ClusterUnavailable) -> JSONResponse:
+        """503 with the poll interval, so the UI says the numbers are missing instead of showing
+        zeros, and still knows when to ask again."""
+        logs.log(
+            logger, logging.WARNING, "cluster unavailable", detail=error.detail, error=str(error)
+        )
+        return JSONResponse(
+            status_code=503,
+            content={"detail": error.detail, "poll_seconds": config.cluster_poll_seconds},
+        )
+
     @cluster.get("/cluster", response_model=Cluster)
     def read_cluster(_: UserId) -> Cluster | JSONResponse:
-        """503 when Prometheus or Kubernetes cannot answer, with the poll interval, so the UI says
-        the numbers are missing instead of showing zeros, and still knows when to ask again."""
         try:
             return reader.read(config)
         except ClusterUnavailable as error:
-            logs.log(
-                logger,
-                logging.WARNING,
-                "cluster unavailable",
-                detail=error.detail,
-                error=str(error),
-            )
-            return JSONResponse(
-                status_code=503,
-                content={"detail": error.detail, "poll_seconds": config.cluster_poll_seconds},
-            )
+            return unavailable(error)
+
+    @cluster.get("/cluster/history", response_model=History)
+    def read_history(_: UserId) -> History | JSONResponse:
+        try:
+            return reader.history(config, clock())
+        except ClusterUnavailable as error:
+            return unavailable(error)
 
     return cluster
