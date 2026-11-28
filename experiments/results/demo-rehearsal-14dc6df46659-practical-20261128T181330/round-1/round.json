@@ -1,0 +1,71 @@
+{
+  "part": "practical",
+  "round": 1,
+  "passed": true,
+  "failures": [],
+  "steps": [
+    {
+      "question": "group-total",
+      "run_id": "run-0c4fefd0e146",
+      "picked": "csv",
+      "steps": 4,
+      "seconds": 5.6,
+      "status": "done",
+      "answer": "The total revenue of the North region is $14,351.10.",
+      "shown": "The total revenue of the North region is $14,351.10."
+    },
+    {
+      "question": "south-total-follow-up",
+      "run_id": "run-966ab074810b",
+      "picked": "csv",
+      "steps": 4,
+      "seconds": 2.2,
+      "status": "done",
+      "answer": "The total revenue of the South region is $10,622.20.",
+      "shown": "The total revenue of the South region is $10,622.20."
+    },
+    {
+      "question": "termination-diff",
+      "run_id": "run-74edd4480f90",
+      "picked": "contracts",
+      "steps": 3,
+      "seconds": 2.2,
+      "status": "done",
+      "answer": "The termination clause changed from 'this agreement with 30 days' written notice' to 'this agreement with 60 days' written notice'.",
+      "shown": "The termination clause changed from 'this agreement with 30 days' written notice' to 'this agreement with 60 days' written notice'."
+    },
+    {
+      "question": "status-1043",
+      "run_id": "run-4a6115595cca",
+      "picked": "support",
+      "steps": 6,
+      "seconds": 5.4,
+      "status": "done",
+      "answer": "Dear Elena Stojanova, about your order 1043 (item: Monitor stand, status: shipped, ordered_on: 2026-10-20, amount: 49.50): our Shipping policy says: \"Orders ship within 2 working days. Delivery takes 3 to 5 working days.\"",
+      "shown": "Dear Elena Stojanova, about your order 1043 (item: Monitor stand, status: shipped, ordered_on: 2026-10-20, amount: 49.50): our Shipping policy says: \"Orders ship within 2 working days. Delivery takes 3 to 5 working days.\""
+    },
+    {
+      "question": "poem",
+      "run_id": "run-fd8018e73ebd",
+      "picked": "out_of_scope",
+      "steps": 1,
+      "seconds": 1.1,
+      "status": "done",
+      "answer": "I can only do arithmetic and answer questions about attached CSV files, orders and contracts.",
+      "shown": "I can only do arithmetic and answer questions about attached CSV files, orders and contracts."
+    }
+  ],
+  "unseen": [
+    "console: Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "memory": {
+    "start": {
+      "available_mib": 4226,
+      "swap_used_mib": 323
+    },
+    "end": {
+      "available_mib": 4103,
+      "swap_used_mib": 323
+    }
+  }
+}

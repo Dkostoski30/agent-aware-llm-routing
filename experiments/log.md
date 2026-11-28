@@ -13,6 +13,18 @@ Notes: <surprises, decisions, what changed>
 
 ---
 
+### 2026-11-28 · P5.4c · green (the UI and the rehearsal's browser on the second laptop; P5.4's practical part green)
+Command: tests first (Claude: rehearsal 87, from 70; 11 of 11 rule-line changes caught; the three PowerShell scripts parsed by Windows PowerShell 5.1) · the user: `make test`, `make lint`, commit 9c6b65f; `make up PROFILE=demo`, `make grafana-off`, `make app-forward-lan`, `windows/expose-app-backend.ps1 -Laptop2 192.168.1.144` (laptop 1, admin), `windows/ui-laptop2.ps1 -ProfileName demo` and `windows/browser-server.ps1` (laptop 2), `make demo-rehearsal PART=practical BROWSER_HOST=192.168.1.144`
+Result:
+- Practical green: round 1 passed, round 2 passed, 18:13:30-18:14:48 UTC, every turn's pick right and its answer right and shown (`experiments/results/demo-rehearsal-14dc6df46659-practical-20261128T181330/`, source e2602ee, clean).
+- Turns, round 1 / round 2 (s): group-total 5.6 / 3.4, south-total-follow-up 2.2 / 2.2, termination-diff 2.2 / 2.2, status-1043 5.4 / 5.4, poem (out of scope, 1 step) 1.1 / 1.2.
+- WSL's memory, start → end: round 1 4,226 → 4,103 MiB available, round 2 4,114 → 4,129; swap 323 MiB throughout, not growing.
+- Unseen, each round: one console 401, the UI's `GET /auth/me` on the first page before the user registers (`ui/src/app/auth/auth.ts`), as designed.
+Notes:
+- The first `expose-app-backend.ps1` stopped at its own check, "nothing answers on 172.24.174.217:8081 in WSL", because `make app-forward-lan` was not running yet; it went through once it was.
+- **Demo profile only:** one 1.7B pod leaves ~4 GB available. The tight case is real with two pods (1,153 MB available and 1.1 GB in swap on 2026-11-28 with no UI in WSL); the infrastructure part on real is still to run, with `make grafana-off` and the UI on laptop 2. If a round there drops under ~500 MiB available or its swap grows, the fallback is `.wslconfig` from 10 to 12 GB.
+- e2602ee holds `make grafana-off` and its card, PLAN and runbook lines, plus three demo replays from `experiments/results/replays/` (one `.partial`), under P5.1b/P5.1c's commit message; it is pushed, so it stays as it is.
+
 ### 2026-11-28 · P5.4b · green (the design's RemainingWork chart in the panel, from GET /cluster/history; closed by the user)
 Command: tests first (Claude: app 210, schemas 297, UI cluster specs 67; 10 of 10 app and 13 of 13 UI rule-line changes caught; `make lint`) · the user, on real after a restart: `make up`, `make app-forward`, `make ui PROFILE=real`, `make demo-runner`, the panel watched while it ran. Then Claude, read only: the app's log, `free -m`, the pods
 Result:
