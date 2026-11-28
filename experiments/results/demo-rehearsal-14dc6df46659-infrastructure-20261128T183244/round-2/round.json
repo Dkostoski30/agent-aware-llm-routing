@@ -1,0 +1,42 @@
+{
+  "part": "infrastructure",
+  "round": 2,
+  "passed": true,
+  "failures": [],
+  "steps": [
+    {
+      "pattern": "steady",
+      "killed": "vllm-6466dbd654-wgphw",
+      "kill_at_s": 60.2,
+      "gone_from_panel_after_s": 1.1,
+      "replaced_after_s": 122.3,
+      "replay": {
+        "pattern": "steady",
+        "command": "make replay TRACE=experiments/results/traces/record-demo-e1044feb534c-c5cf306f32ee-e03c0981507c.jsonl PATTERN=steady PROFILE=real OUT=experiments/results/replays/demo-steady-20261128T184228.jsonl",
+        "started_at": "2026-11-28T18:42:28Z",
+        "state": "done",
+        "runs_total": 20,
+        "runs_finished": 20,
+        "calls_failed": 0,
+        "exit_code": 0
+      },
+      "last_kill": {
+        "pod": "vllm-6466dbd654-wgphw",
+        "at": "2026-11-28T18:43:32Z"
+      }
+    }
+  ],
+  "unseen": [
+    "console: Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "memory": {
+    "start": {
+      "available_mib": 1412,
+      "swap_used_mib": 688
+    },
+    "end": {
+      "available_mib": 1484,
+      "swap_used_mib": 778
+    }
+  }
+}

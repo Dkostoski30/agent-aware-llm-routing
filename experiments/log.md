@@ -13,6 +13,17 @@ Notes: <surprises, decisions, what changed>
 
 ---
 
+### 2026-11-28 · P5.4 · green (the demo rehearsal: both parts twice in a row, the UI and the browser on laptop 2)
+Command: the practical part as in P5.4c's entry below · the user, on real: `make up`, `make grafana-off`, `make app-forward-lan`, `make demo-runner`, `windows/expose-app-backend.ps1 -Laptop2 192.168.1.144` (laptop 1, admin), `windows/ui-laptop2.ps1 -ProfileName real` and `windows/browser-server.ps1` (laptop 2), LightingService stopped, `make demo-rehearsal PART=infrastructure BROWSER_HOST=192.168.1.144`
+Result:
+- Practical green (2 of 2, 18:13:30-18:14:48 UTC): every pick and answer right and shown (P5.4c's entry).
+- Infrastructure green (2 of 2, 18:32:44-18:51:58 UTC, `experiments/results/demo-rehearsal-14dc6df46659-infrastructure-20261128T183244/`, source c647330, clean): in each round Start `steady`, Kill at 60.9 / 60.2 s, the killed pod gone from the panel 1.2 / 1.1 s after the press (card 80's bound 5 s), its replacement Ready after 118.1 / 122.3 s, the replay done with 20 of 20 runs and 0 calls lost, the kill taken (`last_kill` the pod pressed). Replays `experiments/results/replays/demo-steady-20261128T183252.jsonl`, `...T184228.jsonl`.
+- No raw error, failure caption or stuck spinner in any of the four rounds. Unseen, each round: the UI's `GET /auth/me` 401 before the user registers, as designed.
+- WSL's memory on real, start → end: round 1 1,396 → 1,404 MiB available, swap 455 → 688 MiB; round 2 1,412 → 1,484, swap 688 → 778.
+Notes:
+- **The margin on real is thin but held.** Available stayed at ~1.4 GB (card 81 had 92 MB free and 2.2 GB in swap with the UI and its browser in WSL), but swap grew by 233 and then 90 MiB across the rounds, so the two pods still push pages out. No read timed out. If a later sitting shows a "could not be read" caption, the fallback stays `.wslconfig` from 10 to 12 GB.
+- The demo as given: the cluster on laptop 1, the UI and the presenter's browser on laptop 2, `make grafana-off` (`docs/demo-runbook.md`, "Two laptops").
+
 ### 2026-11-28 · P5.4c · green (the UI and the rehearsal's browser on the second laptop; P5.4's practical part green)
 Command: tests first (Claude: rehearsal 87, from 70; 11 of 11 rule-line changes caught; the three PowerShell scripts parsed by Windows PowerShell 5.1) · the user: `make test`, `make lint`, commit 9c6b65f; `make up PROFILE=demo`, `make grafana-off`, `make app-forward-lan`, `windows/expose-app-backend.ps1 -Laptop2 192.168.1.144` (laptop 1, admin), `windows/ui-laptop2.ps1 -ProfileName demo` and `windows/browser-server.ps1` (laptop 2), `make demo-rehearsal PART=practical BROWSER_HOST=192.168.1.144`
 Result:
