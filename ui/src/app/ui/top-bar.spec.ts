@@ -36,6 +36,11 @@ describe('TopBar', () => {
 
   afterEach(() => http.verify());
 
+  it('names the app without a horse, which only the answer shows (P6.1)', () => {
+    expect(page.querySelector('.ag-brand')?.textContent?.trim()).toBe('Tenax');
+    expect(page.querySelector('.ag-horse')).toBeNull();
+  });
+
   it('offers the panel’s toggle only to a logged-in user', async () => {
     expect(button('Cluster')).toBeUndefined();
     await logIn();

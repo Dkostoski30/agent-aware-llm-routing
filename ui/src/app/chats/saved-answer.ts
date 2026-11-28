@@ -26,7 +26,9 @@ type Steps =
   imports: [Answer, Icon, NgTemplateOutlet, StepGrid],
   template: `
     @if (message().status === 'done') {
-      <app-answer [text]="message().text"><ng-container [ngTemplateOutlet]="flipper" /></app-answer>
+      <app-answer [text]="message().text" [horse]="horse()"
+        ><ng-container [ngTemplateOutlet]="flipper"
+      /></app-answer>
     } @else {
       <div class="ag-section">
         <div class="ag-notice ag-notice--fail">
@@ -89,6 +91,8 @@ type Steps =
 export class SavedAnswer implements OnInit {
   /** An assistant message that is done or failed. */
   readonly message = input.required<Message>();
+  /** The page's one horse beside this answer (P6.1). */
+  readonly horse = input(false);
   /** Start with the steps shown, and read them now. */
   readonly open = input(false);
   private readonly savedRuns = inject(SavedRuns);

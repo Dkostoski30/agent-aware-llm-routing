@@ -69,6 +69,24 @@ describe('RunProgress', () => {
     await fixture.whenStable();
   });
 
+  const horses = () =>
+    Array.from(page.querySelectorAll('.ag-horse')).map((horse) => [
+      horse.closest('.ag-answer-head') !== null,
+      horse.getAttribute('data-state'),
+    ]);
+
+  it('shows one horse, trotting beside the answer while the run works (P6.1)', async () => {
+    await send({ kind: 'run', data: RUN });
+    await send({ kind: 'step', data: STEP_1 });
+    expect(horses()).toEqual([[true, 'working']]);
+  });
+
+  it('keeps that one horse standing beside the answer once the run ends (P6.1)', async () => {
+    await send({ kind: 'run', data: RUN });
+    await send({ kind: 'end', data: END });
+    expect(horses()).toEqual([[true, 'idle']]);
+  });
+
   it('watches the run it is given', () => {
     expect(watched).toEqual([RUN.run_id]);
   });

@@ -1,13 +1,13 @@
 import { Component, input } from '@angular/core';
-import { Horse } from './horse';
 import { Status } from './status';
 
 /** The task as a heading, then where the run is (RunHeader card). Running reads "Step 3 · 5 expected": expected
  * is x-expected-steps, an estimate, so the wording never promises it. The task type comes with the scenario step
- * (P4.8). The Answer/Steps tabs have no task, at most Phase 6 polish (card 29). */
+ * (P4.8). The Answer/Steps tabs have no task, at most Phase 6 polish (card 29). No horse here: the answer below
+ * trots while the run works, and a page shows one horse (P6.1). */
 @Component({
   selector: 'app-run-header',
-  imports: [Horse, Status],
+  imports: [Status],
   template: `
     <div class="ag-run-head">
       <h1>{{ title() }}</h1>
@@ -15,13 +15,13 @@ import { Status } from './status';
         <span class="ag-now">
           @switch (state()) {
             @case ('running') {
-              <app-horse state="working" />Step {{ step() }} · {{ expected() }} expected
+              Step {{ step() }} · {{ expected() }} expected
             }
             @case ('done') {
-              <app-horse />Finished in {{ elapsed() }}
+              Finished in {{ elapsed() }}
             }
             @case ('failed') {
-              <app-horse /><app-status state="failed" label="Failed" /> after {{ elapsed() }}
+              <app-status state="failed" label="Failed" /> after {{ elapsed() }}
             }
           }
         </span>

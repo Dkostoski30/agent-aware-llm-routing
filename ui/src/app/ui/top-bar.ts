@@ -4,19 +4,19 @@ import { Auth } from '../auth/auth';
 import { ChatListToggle } from '../chats/chat-list-toggle';
 import { ClusterToggle } from '../cluster/cluster-toggle';
 import { Theme } from '../theme/theme';
-import { Horse } from './horse';
 import { Icon } from './icon';
 
-/** Across the top of every screen (TopBar card). The chip names the profile and model, so a screenshot says
+/** Across the top of every screen (TopBar card), the name without the design's horse: a page shows one horse, the
+ * answer's (P6.1). The chip names the profile and model, so a screenshot says
  * which setup produced it; it is left out when the UI was started without a profile. Chats, New chat and Log out
  * show only to a logged-in user (P3.13a); Chats shows or hides the chat list (P3.13b), Cluster the cluster panel
  * (P3.13c). */
 @Component({
   selector: 'app-top-bar',
-  imports: [Horse, Icon],
+  imports: [Icon],
   template: `
     <header class="ag-topbar">
-      <span class="ag-brand"><app-horse [state]="working() ? 'working' : 'idle'" />Tenax</span>
+      <span class="ag-brand">Tenax</span>
       @if (auth.user()) {
         <button
           type="button"
@@ -64,7 +64,6 @@ import { Icon } from './icon';
 export class TopBar {
   readonly profile = input<string>();
   readonly model = input<string>();
-  readonly working = input(false);
   protected readonly theme = inject(Theme);
   protected readonly auth = inject(Auth);
   protected readonly chatList = inject(ChatListToggle);

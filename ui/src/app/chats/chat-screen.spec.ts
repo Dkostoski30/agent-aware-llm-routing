@@ -143,6 +143,30 @@ describe('ChatScreen', () => {
     expect(watched).toEqual([]);
   });
 
+  const horses = () => page.querySelectorAll('.ag-horse');
+
+  it('shows the horse beside the latest answer only (P6.1)', async () => {
+    const later: Message = {
+      ...ANSWERED,
+      id: 4,
+      text: 'And North is 1.',
+      run_id: 'run-ffffffffffff',
+    };
+    await answerRead(7, ASKED, ANSWERED, { ...ASKED, id: 3 }, later);
+    expect(horses().length).toBe(1);
+    expect(horses()[0].closest('.ag-answer')?.querySelector('p')?.textContent).toBe(
+      'And North is 1.',
+    );
+  });
+
+  it('shows no horse on a saved answer while the last answer runs (P6.1)', async () => {
+    await answerRead(7, ASKED, { ...ANSWERED, id: 2 }, { ...ASKED, id: 3 }, { ...RUNNING, id: 4 });
+    streams[0].next({ kind: 'run', data: STARTED });
+    await fixture.whenStable();
+    expect(horses().length).toBe(1);
+    expect(horses()[0].getAttribute('data-state')).toBe('working');
+  });
+
   it('shows a failed run’s sentence, never an HTTP error', async () => {
     const expired = 'The agent runtime no longer has this run: its history expired.';
     await answerRead(7, ASKED, { ...ANSWERED, status: 'failed', text: expired });

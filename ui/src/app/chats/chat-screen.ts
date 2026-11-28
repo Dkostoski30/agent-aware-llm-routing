@@ -37,6 +37,7 @@ import { SavedAnswer } from './saved-answer';
             <app-saved-answer
               [message]="message"
               [open]="message.run_id === justEnded()"
+              [horse]="message.id === horseOn()"
             />
           }
         }
@@ -95,6 +96,11 @@ export class ChatScreen {
   private readonly sending = signal(false);
   // One run at a time per chat, so the next question's files and the answer it builds on are settled.
   private readonly lastRunning = computed(() => this.chat()?.messages.at(-1)?.status === 'running');
+  // The answer that shows the page's one horse: the latest. While it still runs it is the progress, not a saved
+  // answer, so no saved answer shows one (P6.1).
+  protected readonly horseOn = computed(
+    () => this.chat()?.messages.filter((message) => message.role === 'assistant').at(-1)?.id,
+  );
   protected readonly busy = computed(
     () =>
       this.chat() === undefined ||

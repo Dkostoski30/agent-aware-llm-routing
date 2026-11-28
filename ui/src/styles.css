@@ -11,3 +11,13 @@ body {
 body {
   background: var(--bg);
 }
+
+/* The run header's progress, thin and steady (P6.1, the UI cohesion list): 3 px instead of the design's 6, and the
+   step in flight no longer pulses, since the horse beside the answer already trots. A departure recorded under D14. */
+.ag-progress {
+  height: 3px;
+}
+
+.ag-progress i.run {
+  animation: none;
+}
