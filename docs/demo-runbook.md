@@ -116,10 +116,12 @@ the cluster (card 82). Both laptops on the same router, wired or Wi-Fi. Both bro
 Once on laptop 2: Node.js 24.21.0 from nodejs.org (versions.md), and the repo cloned and on the branch laptop 1 runs.
 The addresses below are each laptop's on the home network (`ipconfig` on Windows); a router may hand out new ones.
 
-Laptop 1, after `make up PROFILE=<demo|real>`, instead of `make app-forward` (and `make demo-runner` on real as above):
+Laptop 1, after `make up PROFILE=<demo|real>`: Grafana's pod stopped (~190 MB back; the panel and its chart read
+Prometheus), then, instead of `make app-forward` (and `make demo-runner` on real as above):
 
 ```bash
 cd ~/thesis
+make grafana-off
 make app-forward-lan
 ```
 
