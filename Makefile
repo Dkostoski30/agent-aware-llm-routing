@@ -1,4 +1,4 @@
-.PHONY: test lint docker-gpu k3s gpu-check vllm-run chat-check vllm-pair vllm-stop concurrency-check prefix-check vllm-deploy sim-deploy service-check gateway-check priority-check picker-image agent-deploy agent-check agent-forward app-forward app-forward-lan demo-runner reset-app ui up down grafana grafana-off smoke record convert replay replay-compare experiment experiment-graph experiment-compare experiment-series square-compare warmup-report figures autoscale-compare autoscale-square pressure context-check pod-removed drain-check failover-check failover-live calibrate cuda-graphs go-no-go finetune-spike lora-check finetune-data heldout finetune task-suite demo-browser demo-rehearsal
+.PHONY: test lint docker-gpu k3s gpu-check vllm-run chat-check vllm-pair vllm-stop concurrency-check prefix-check vllm-deploy sim-deploy service-check gateway-check priority-check picker-image agent-deploy agent-check agent-forward app-forward app-forward-lan demo-runner reset-app ui up down grafana grafana-off smoke record convert replay replay-compare experiment experiment-graph experiment-compare experiment-series square-compare warmup-report figures autoscale-compare autoscale-square pressure context-check pod-removed drain-check failover-check failover-live calibrate cuda-graphs go-no-go finetune-spike lora-check finetune-data heldout finetune task-suite demo-browser demo-rehearsal demo-video
 
 # Python tests always exist (schemas/tests); Go tests run once the gateway module exists, the training tests once the
 # training environment is installed (uv sync --locked --project training, P1.7). The UI specs run once, without
@@ -288,6 +288,17 @@ demo-rehearsal:
 		echo "usage: make demo-rehearsal PART=practical|infrastructure [HEADED=1] [BROWSER_HOST=<ip>]"; exit 2; fi
 	PYTHONPATH=agent:loadgen uv run --locked python experiments/demo_rehearsal.py experiments/demo-rehearsal.yaml \
 		--part $(PART) $(if $(HEADED),--headed) $(if $(BROWSER_HOST),--browser-host $(BROWSER_HOST))
+
+# P6.5: the demo at a viewer's pace in a visible window, one take, for a recording (experiments/demo-video.yaml): the
+# rehearsal's steps with each question typed key by key and pauses to read; the practical take also tours the panel,
+# the chat list, a log out and in, and a saved chat. Set up as for make demo-rehearsal (docs/demo-runbook.md,
+# "Recording the demo"); BROWSER_HOST=<ip> opens the window on the second laptop. The take's video.webm, screenshots
+# and take.json go to experiments/results/demo-video-<hash>-<part>-<time>/, ignored by git. Every answer is still
+# checked, so a bad take ends with FAILED and its reason.
+demo-video:
+	@if [ -z "$(PART)" ]; then echo "usage: make demo-video PART=practical|infrastructure [BROWSER_HOST=<ip>]"; exit 2; fi
+	PYTHONPATH=agent:loadgen uv run --locked python experiments/demo_video.py experiments/demo-video.yaml \
+		--part $(PART) $(if $(BROWSER_HOST),--browser-host $(BROWSER_HOST))
 
 # LoRA training steps of the base model at each length in experiments/finetune-train.yaml: template check, peak VRAM,
 # s/step; saves the spike's adapter (P1.7 step 1). Needs the cluster down (make down); the training environment is

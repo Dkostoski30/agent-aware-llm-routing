@@ -158,3 +158,32 @@ When the demos are over, on laptop 1 as administrator:
 ```powershell
 powershell -ExecutionPolicy Bypass -File windows\expose-app-backend.ps1 -Remove
 ```
+
+## Recording the demo (P6.5)
+
+`make demo-video` plays the demo at a viewer's pace in a visible window, one take, so it can be recorded. It types each
+question key by key and pauses after each answer and each press (`experiments/demo-video.yaml`, `video:`); every answer
+is still checked, so a bad take ends with `FAILED` and its reason and is simply run again.
+
+- **Practical take, on demo**, set up as the practical rehearsal (two laptops as above, `ui-laptop2.ps1 -ProfileName
+  demo`): a new user registers; four chats, eight messages (csv: the North total, the South total from the chat's
+  history, North against South; contracts: the termination and the fees change; support: order 1043's status, a
+  damaged-item reply for order 1042; the out-of-scope poem); then the panel and the chat list hidden and shown, a log
+  out and in, and the first chat opened again from the list with its steps. About 6 min.
+
+  ```bash
+  cd ~/thesis
+  make demo-video PART=practical BROWSER_HOST=<laptop 2's address>
+  ```
+
+- **Infrastructure take, on real**, set up as the infrastructure rehearsal (with `make demo-runner`): Start `steady`,
+  Kill after ~60 s, the replay's end and the replacement. About 10 min, mostly the replay; cut it in editing.
+
+  ```bash
+  cd ~/thesis
+  make demo-video PART=infrastructure BROWSER_HOST=<laptop 2's address>
+  ```
+
+The window opens on laptop 2's screen; record it there (Win+Alt+R, or OBS), or use the take's own `video.webm` in
+`experiments/results/demo-video-<hash>-<part>-<time>/`, the page alone at 1440x900. Keep laptop 2 plugged in and set
+never to sleep, and don't use either laptop's browser on the same cluster during a take.

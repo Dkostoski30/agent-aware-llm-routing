@@ -488,6 +488,20 @@ class UiPage(Protocol):
     def fetch(self, path: str) -> Any: ...
 
 
+class Closable(Protocol):
+    """A round's browser context, as close_round needs it."""
+
+    def close(self) -> None: ...
+
+
+class SavedVideo(Protocol):
+    """A round's video, as close_round needs it."""
+
+    def save_as(self, path: str | Path) -> None: ...
+
+    def delete(self) -> None: ...
+
+
 class Cluster(Protocol):
     # The vLLM pods Ready and not terminating.
     def ready_pods(self) -> list[str]: ...
@@ -551,6 +565,16 @@ def _answer(page: ChatPage, index: int) -> str | None:
     return shown[index] if len(shown) > index else None
 
 
+def failure_screenshot(page: Page, result: Round) -> None:
+    """The page as the failure left it. A page whose browser is gone cannot be photographed: that
+    is noted beside the failure, not raised, so the round still ends failed with its record
+    (P6.4)."""
+    try:
+        page.screenshot("failed")
+    except RoundFailed as lost:
+        result.failures.append(f"no failure screenshot: {lost}")
+
+
 def practical_round(
     page: ChatPage, rehearsal: Rehearsal, waiter: Waiter, number: int, email: str, password: str
 ) -> Round:
@@ -596,11 +620,11 @@ def practical_round(
                 failures = judge_turn(turn, chat.pick, run, shown, practical.tolerance)
                 if failures:
                     result.failures.extend(failures)
-                    page.screenshot("failed")
+                    failure_screenshot(page, result)
                     return result
     except RoundFailed as failed:
         result.failures.append(str(failed))
-        page.screenshot("failed")
+        failure_screenshot(page, result)
     return result
 
 
@@ -691,7 +715,7 @@ def infrastructure_round(
         result.failures.extend(judge_replay(end, infra, killed))
     except RoundFailed as failed:
         result.failures.append(str(failed))
-        page.screenshot("failed")
+        failure_screenshot(page, result)
     return result
 
 
@@ -868,6 +892,30 @@ def check_ui(page: UiPage, rehearsal: Rehearsal, part: str, remote: bool) -> Non
             raise RehearsalError(f"the demo buttons cannot be used: {demo['runner_error']}")
 
 
+def _first_line(error: PlaywrightError) -> str:
+    return error.message.splitlines()[0]
+
+
+def close_round(
+    context: Closable, video: SavedVideo | None, round_dir: Path, what: str = "the round"
+) -> list[str]:
+    """Closes the round's browser context and keeps its video beside the round. What a browser that
+    is gone kept them from doing is returned, not raised: the round's verdict stands on what the
+    page showed, and its record is still written (P6.4)."""
+    lost = []
+    try:
+        context.close()
+    except PlaywrightError as error:
+        lost.append(f"closing {what}: {_first_line(error)}")
+    if video is not None:
+        try:
+            video.save_as(round_dir / "video.webm")
+            video.delete()
+        except PlaywrightError as error:
+            lost.append(f"saving its video: {_first_line(error)}")
+    return lost
+
+
 def _email(kind: str) -> str:
     return f"{kind}-{secrets.token_hex(6)}@{EMAIL_DOMAIN}"
 
@@ -925,21 +973,18 @@ def rehearse(rehearsal: Rehearsal, part: str, headed: bool, host: str | None) ->
                 result = infrastructure_round(
                     page, KubectlCluster(), rehearsal, waiter, number, email, password
                 )
-            context.close()
-            if raw.video is not None:
-                raw.video.save_as(round_dir / "video.webm")
-                raw.video.delete()
+            lost = close_round(context, raw.video, round_dir)
             memory = {"start": memory_start, "end": wsl_memory(MEMINFO.read_text())}
             _write_json(
                 round_dir / "round.json",
-                {**result.record(), "unseen": page.unseen, "memory": memory},
+                {**result.record(), "unseen": page.unseen, "memory": memory, "lost": lost},
             )
             rounds.append(result)
             verdict = "passed" if result.passed else "FAILED: " + "; ".join(result.failures)
             print(f"demo-rehearsal: {part} round {number} {verdict}", flush=True)
             if not result.passed:
                 break
-        browser.close()
+        browser_lost = close_round(browser, None, out, "the browser")
     green = part_green(rounds, rehearsal.rounds)
     _write_json(
         out / "summary.json",
@@ -952,6 +997,7 @@ def rehearse(rehearsal: Rehearsal, part: str, headed: bool, host: str | None) ->
             "ended_at": datetime.now(UTC).isoformat(),
             "source": source,
             "rounds": [r.record() for r in rounds],
+            "browser_lost": browser_lost,
             "green": green,
         },
     )

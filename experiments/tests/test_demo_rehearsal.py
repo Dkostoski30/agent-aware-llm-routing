@@ -23,6 +23,7 @@ from demo_rehearsal import (
     Waiter,
     browser_endpoint,
     check_ui,
+    close_round,
     infrastructure_round,
     judge_replay,
     judge_turn,
@@ -35,6 +36,7 @@ from demo_rehearsal import (
     wsl_memory,
 )
 from go_no_go import FIXED_REPLY, Question
+from playwright.sync_api import Error as PlaywrightError
 from task_suite import load_suite
 
 EXPERIMENTS = Path(__file__).resolve().parents[1]
@@ -1124,3 +1126,106 @@ def test_a_ui_unfit_for_the_part_is_refused_naming_what_to_run(
 ) -> None:
     with pytest.raises(RehearsalError, match=re.escape(message)):
         check_ui(page, REHEARSAL, part, remote=remote)
+
+
+# A browser lost mid-round (P6.4, card 87)
+
+GONE = "screenshot failed: Target page, context or browser has been closed"
+
+
+class GoneChatPage(FakeChatPage):
+    """The practical UI whose browser closed: its failure screenshot cannot be taken."""
+
+    def screenshot(self, name: str) -> None:
+        if name == "failed":
+            raise RoundFailed(GONE)
+        super().screenshot(name)
+
+
+class GonePanelPage(FakePanelPage):
+    def screenshot(self, name: str) -> None:
+        if name == "failed":
+            raise RoundFailed(GONE)
+        super().screenshot(name)
+
+
+def test_a_practical_round_whose_page_is_gone_ends_failed_with_both_reasons() -> None:
+    clock = Clock()
+    page = GoneChatPage(clock, _right_runs(), answer_after=10_000)
+    result = _practical(page, clock)
+    timeout = REHEARSAL.practical.run_timeout
+    assert result.failures == [
+        f"the answer to group-total not shown after {timeout:.0f} s",
+        f"no failure screenshot: {GONE}",
+    ]
+
+
+def test_a_wrong_turn_on_a_page_that_is_gone_still_ends_the_round_failed() -> None:
+    clock = Clock()
+    runs = _right_runs()
+    runs[0] = {**runs[0], "answer": "The total revenue of the North region is 1."}
+    page = GoneChatPage(clock, runs)
+    result = _practical(page, clock)
+    assert result.failures[0].startswith("group-total: wrong answer")
+    # The turn's own failures first, then the screenshot that could not be taken, once.
+    assert result.failures[-1] == f"no failure screenshot: {GONE}"
+    assert sum(GONE in failure for failure in result.failures) == 1
+
+
+def test_an_infrastructure_round_whose_page_is_gone_ends_failed_with_both_reasons() -> None:
+    clock = Clock()
+    cluster = FakeCluster(clock, ["vllm-a", "vllm-b"])
+    page = GonePanelPage(clock, cluster, replay_seconds=10_000)
+    result = _infrastructure(page, cluster, clock)
+    assert result.failures == [
+        "the replay's end not shown after 1200 s",
+        f"no failure screenshot: {GONE}",
+    ]
+
+
+class FakeContext:
+    def __init__(self, lost: bool) -> None:
+        self.lost = lost
+        self.closed = False
+
+    def close(self) -> None:
+        if self.lost:
+            raise PlaywrightError("Target page, context or browser has been closed")
+        self.closed = True
+
+
+class FakeVideo:
+    def __init__(self, lost: bool) -> None:
+        self.lost = lost
+        self.saved: list[Path] = []
+        self.deleted = False
+
+    def save_as(self, path: str | Path) -> None:
+        if self.lost:
+            raise PlaywrightError("Connection closed")
+        self.saved.append(Path(path))
+
+    def delete(self) -> None:
+        self.deleted = True
+
+
+def test_a_round_closed_with_its_browser_alive_keeps_its_video(tmp_path: Path) -> None:
+    context, video = FakeContext(lost=False), FakeVideo(lost=False)
+    assert close_round(context, video, tmp_path) == []
+    assert context.closed
+    assert video.saved == [tmp_path / "video.webm"]
+    assert video.deleted
+
+
+def test_a_round_whose_browser_is_gone_says_what_it_could_not_close_or_keep(tmp_path: Path) -> None:
+    lost = close_round(FakeContext(lost=True), FakeVideo(lost=True), tmp_path)
+    assert lost == [
+        "closing the round: Target page, context or browser has been closed",
+        "saving its video: Connection closed",
+    ]
+
+
+def test_a_round_without_a_video_closes_its_context_only(tmp_path: Path) -> None:
+    context = FakeContext(lost=False)
+    assert close_round(context, None, tmp_path) == []
+    assert context.closed

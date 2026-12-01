@@ -1,0 +1,123 @@
+# P6.5: the demo video (docs/task-cards/88-P6.5-demo-video.md). The demo at a viewer's pace in a visible window on
+# laptop 2, one take, for a recording: make demo-video PART=practical|infrastructure BROWSER_HOST=<laptop 2>, set up as
+# for make demo-rehearsal (docs/demo-runbook.md, "Recording the demo"). A rehearsal file of its own, so the rehearsal's
+# loader reads it; ui_url, browser_port, settle_seconds, raw_errors and infrastructure stay equal to
+# experiments/demo-rehearsal.yaml's (a test holds them).
+# The UI as make ui serves it; the browser opens it as the presenter's would. With the browser on the second laptop
+# (make demo-rehearsal BROWSER_HOST=..., P5.4c) it is that laptop's own UI, which windows/ui-laptop2.ps1 serves: the
+# session cookie is Secure (app.cookie_secure), which a browser keeps over plain HTTP for localhost only.
+ui_url: http://localhost:4200
+# Where windows/browser-server.ps1 serves Playwright's browser on the second laptop (P5.4c), which reads it from here.
+# Any free port; 3001 sits beside Grafana's 3000 (make grafana) without taking it, so both laptops can use either.
+browser_port: 3001
+# One take; a bad one is run again by hand.
+rounds: 1
+# How long the page has, once a step ended, to stop every working horse (the UI's spinner); one still trotting after it
+# is a stuck spinner and fails the round (the user, 2026-11-27). The panel reads the cluster and the demo runner every
+# monitoring.scrape_interval_seconds (5 s in both profiles) and a run's end comes by SSE, so 15 s is three reads.
+settle_seconds: 15
+# Visible text that fails a round (the user, 2026-11-27): raw errors (a stack trace, an exception's name, raw JSON, a
+# value the UI did not format, an HTTP status) and the UI's own failure captions, each a Python regex matched per line
+# of the page's visible text. A role=alert element and a failure notice (.ag-notice--fail) fail it too.
+raw_errors:
+  - Traceback
+  - '\b[A-Z]\w*(Error|Exception)\b'
+  - '\[object Object\]'
+  - '\bundefined\b'
+  - '\bNaN\b'
+  - '\bnull\b'
+  - '"detail"'
+  - '\{"'
+  - '\bHTTP \d{3}\b'
+  - '\bstatus code\b'
+  - '\bHttp failure\b'
+  - EngineCore
+  - did not answer
+  - could not be read
+  - did not start
+  - is not running
+  - refused
+  - nowhere to go
+  - '\bcalls? lost\b'
+  - Replay failed
+  - The run failed
+
+# How the take moves, so it reads as a person using the app (the user, 2026-11-29: the first take "doesn't feel
+# human"): a visible pointer glides to each control, rests, then presses; every field is typed key by key.
+video:
+  # Each key of a question, an email or a password: about 12 characters a second, a steady typist's pace; the longest
+  # question (89 characters) takes ~7 s.
+  typing_ms_per_key: 80
+  # Each key's delay varies by up to this share either way, so the typing is not metronomic.
+  typing_jitter: 0.5
+  # Before the pointer moves to the next control: a moment to find it on the page, as a person would.
+  look_before_press_ms: 600
+  # The pointer's travel to a control, eased in and out: slow enough to follow, short enough not to drag.
+  glide_ms: 700
+  # After an answer is shown and its steps have landed: time to read a one-line answer and glance at the step cards.
+  pause_after_answer_seconds: 6
+  # After a press (register, log in, a toggle, Start, Kill): long enough to see what it changed before the next one.
+  pause_after_press_seconds: 3
+  # The infrastructure take's Kill, from Start: the steady pattern starts a run every 20 s, so by 30 s both pods hold
+  # one (the rehearsal waits 60 s for a longer replay; the take ends once the replacement is Ready, the user,
+  # 2026-11-29).
+  kill_after_seconds: 30
+
+# The practical take: chats as the presenter types them, in the rehearsal's format (files_of, pick, turns). Eight
+# messages in four chats (the user, 2026-11-29); the suite's two-step is left out, which the 1.7B gets wrong (P4.7).
+# On demo, as D8 says. Real's 0.6B was tried first (the user, 2026-11-29): it scored 10/10 on the csv go/no-go
+# (P4.13b), but in the take it answered the South follow-up with the North total from the chat's history, after a
+# csv_summary instead of group_by (results/demo-video-a4e98a88dbf8-practical-20261129T125229), so the chat stays on
+# the 1.7B, which passed that follow-up in every rehearsal.
+practical:
+  profile: demo
+  suite: task-suite.yaml
+  chats:
+    - files_of: csv
+      pick: csv
+      turns:
+        - suite: group-total
+        # The chat's earlier CSV and turns answer it, as in the rehearsal (D13, P4.8).
+        - question:
+            id: south-total-follow-up
+            text: And what is the total revenue of the South region?
+            expected_calls: [{tool: group_by}]
+            expected: {kind: aggregate, agg: sum, value: revenue, group: {by: region, equals: South}}
+        - suite: compare
+    - files_of: contracts
+      pick: contracts
+      turns:
+        - suite: termination-diff
+        - suite: fees-diff
+    - files_of: support
+      pick: support
+      turns:
+        - suite: status-1043
+        - suite: damaged-reply
+    - pick: out_of_scope
+      turns:
+        - question:
+            id: poem
+            text: Write a short poem about the sea.
+            expected_calls: []
+            expected: {kind: fixed_reply}
+
+# The infrastructure demo: the cluster panel's Start and Kill (P4.6a) on the real profile's two pods (D8).
+infrastructure:
+  profile: real
+  # A name in config/real.yaml's app.demo_controls.patterns: steady is the row's 20 tasks (P4.6), at 0.05 runs per
+  # second, so they arrive over the first ~400 s.
+  pattern: steady
+  # From Start to Kill: both pods hold runs by then (20 s apart, 3-4 calls each), and the replay has 5-6 min left to
+  # fail over in. P4.6a's kill at ~22 s found the first call only.
+  kill_after_seconds: 60
+  # From Start to the replay's end: P4.6a's steady replay took 9.6 min on eager pods, compiled ones are faster (P4.13b);
+  # twice that, so only a replay that is stuck runs out.
+  replay_timeout_seconds: 1200
+  # From the kill to its replacement Ready, and before a round to both pods Ready: a compiled real pod is Ready in
+  # ~140 s with the compile cache (P4.13b), and up to 254 s without; twice the longer.
+  ready_timeout_seconds: 510
+  # From the kill to the panel no longer listing the pod: the panel reads the pods from Kubernetes again as soon as the
+  # Kill press is answered, after the delete (card 80); 5 s is the panel's own read interval, so the press is
+  # answered and read within one.
+  pod_gone_seconds: 5

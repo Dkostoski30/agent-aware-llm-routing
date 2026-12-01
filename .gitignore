@@ -27,3 +27,6 @@ experiments/results/demo-rehearsal-*/round-*/video.webm
 
 # The UI's proxy to laptop 1 that windows/ui-laptop2.ps1 writes on the second laptop, with that day's address (P5.4c).
 ui/proxy.lan.json
+
+# The demo video's takes (P6.5): footage for the presentation, made again by make demo-video, not evidence.
+experiments/results/demo-video-*/
