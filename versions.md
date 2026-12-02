@@ -1,6 +1,6 @@
 # versions.md
 
-Every version used in the thesis. Fill in as you install. Never upgrade during the thesis without a reason written here.
+Every version used in the thesis, recorded as it was installed. Nothing was upgraded without a reason written here.
 
 ## Machine (locked in P0.1)
 

@@ -125,7 +125,7 @@ make grafana-off
 make app-forward-lan
 ```
 
-Then, in a Windows PowerShell opened as administrator, in the repo (`\\wsl.localhost\Ubuntu-24.04\home\kosto\thesis`), again
+Then, in a Windows PowerShell opened as administrator, in the repo (`\\wsl.localhost\Ubuntu-24.04\home\<user>\thesis`), again
 after every WSL restart; it prints laptop 1's address for laptop 2:
 
 ```powershell

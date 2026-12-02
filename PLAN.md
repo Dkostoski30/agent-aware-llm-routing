@@ -1,24 +1,7 @@
 # Development plan: LLM call routing and vLLM autoscaling on Kubernetes
 
-Confirmed topic: **Рутирање на LLM повици и автоматско скалирање на vLLM инстанци во Kubernetes околина**
-Defense: **by Fri 18.12.2026**. Start: **21.10.2026**. Full scope, nothing cut.
+Topic: **Рутирање на LLM повици и автоматско скалирање на vLLM инстанци во Kubernetes околина**
 Setup: Windows + WSL2, RTX 3050 4GB, Ryzen 7, 16GB RAM, €0, code written with Claude Code.
-
----
-
-## Key dates (back-scheduled from the faculty procedure)
-
-| Date | Milestone |
-|---|---|
-| Sun 1.11 | Gate 1: walking skeleton · **Checkpoint 1: demo to mentor** |
-| Sun 15.11 | **Checkpoint 2: chapters 1–3 to mentor** |
-| **Sun 22.11** | **Feature freeze (Gate 4)**: everything built and working end to end |
-| Sun 29.11 | Experiments done, all CSVs and graphs regenerate |
-| **Mon 30.11** | **Checkpoint 3: full draft to mentor** |
-| **Wed 9.12** | **Mentor uploads final text** (procedure step 4). 8.12 is a holiday. |
-| 10–14.12 | Commission review, 3 working days (step 5) |
-| 15–16.12 | Student services check (step 6) |
-| **by Fri 18.12** | **Defense** (step 7) |
 
 ---
 
@@ -32,7 +15,7 @@ Setup: Windows + WSL2, RTX 3050 4GB, Ryzen 7, 16GB RAM, €0, code written with 
 6. **No new dependency without a reason.** Every version is pinned and recorded in `versions.md`.
 7. **Two failed attempts = stop.** Don't patch on top of patches. Revert to the last green commit, rethink the task card, split it.
 8. **Phase gates.** Each phase ends with its gate check green and a git tag (`gate-0`, `gate-1`, …). Never start a phase on a red gate.
-9. **Fresh-eyes review.** After a task, a new Claude Code session reviews the diff against the task card (checklist in section 8) before you commit.
+9. **Fresh-eyes review.** After a task, a new Claude Code session reviews the diff against the task card before you commit.
 10. **Spikes before risky builds.** Unknown territory gets a timeboxed spike (read code, prove one thing works) before real implementation.
 11. **Push to GitHub every day**, results included. The laptop is the only other copy.
 
@@ -53,7 +36,7 @@ Setup: Windows + WSL2, RTX 3050 4GB, Ryzen 7, 16GB RAM, €0, code written with 
 | D10 | Agent tools are high-level and deterministic (Python computes, the model orchestrates). Tool arguments are enums from fixed lists where possible. `agent.tool_choice` in `config/` picks one of two modes. `required`: vLLM constrains every call to the tool schemas (structured outputs) and the model ends the run by calling a `final_answer` tool. `auto`: the model either calls a tool or answers in text; the runtime validates every call against the tool's JSON schema, and an invalid call, or a text answer that contains a tool-call marker, goes back to the model with the error and the valid values, up to a retry limit in `config/`. Every retry is counted and logged. Profiles start as `demo: required`, `real` and `sim: auto`. | Small models pick the right tool but get arguments wrong. `required` makes a malformed call impossible, which the demo's correctness needs most. `auto` keeps the traffic shaped like a real agent's (the answer is plain text, no artificial final tool), which the recorded traces for experiments should be. The marker check catches a call the tool parser missed, which would otherwise end the run with a broken answer. P1.6b runs both modes on the demo model; the demo keeps the better one. Changed from structured outputs only on 2026-10-27. |
 | D11 | One source of configuration: `config/` holds three profiles (`real`, `sim`, `demo`) with every tunable (model, replicas, thresholds, TTLs, KEDA targets, drain timeout). One more, `real-plain`, is `real` without `model.lora`, deployed only by P2.8's calibration to measure the adapter's cost; a test keeps it equal to `real` otherwise (added 2026-11-05). Each routing rule has a feature flag. Each experiment is a YAML file in `experiments/`; results are stamped with its hash. | Switching GPU/simulator/demo or swapping the model is one file; ablation needs flags; any result can be re-run from its file. |
 | D12 | The headers (D1), the trace format (D9), the run request (app backend → agent runtime, D13), the run events (agent runtime → UI over SSE, D6, P1.4b-1), the run calls (agent runtime → UI, P2.6b, added 2026-11-04) the cluster panel's numbers (app backend → UI, P3.11, added 2026-11-18), its demo buttons' state (app backend → UI, P4.6a, added 2026-11-20) and its remaining-work history (app backend → UI, P5.4b, added 2026-11-27) are versioned JSON schemas in `schemas/`; every component that reads or writes one runs contract tests against it. Metrics start with `thesis_`; logs are JSON with `run-id` on every line that belongs to a run; app backend lines outside a run (login, chat list) carry `request-id` instead. | Shared formats can't drift silently; one task can be followed across every component. |
-| D14 | The UI follows the Tenax design system in `docs/design-system/` (tokens, component classes, screens). Where it disagrees with D1–D13 the decisions win: the model picks the scenario (D13) and the UI shows it read-only on the run; scenario cards only fill the composer with an example. Login, chat list and attachments, which the design has no cards for, are built from its tokens and components. The step badges differ from its Tag card on purpose (P2.6, 2026-11-04): the cache badge reads "99% cached" instead of hit or miss, and any cached token makes it teal, so a step that moved to a warm pod can be teal and only the percent shows the move; the pod name drops its ReplicaSet hash, with the full name on hover. The cluster panel sits beside the chat and a toggle shows or hides it. RemainingWork's chart (remaining work over 5 min, the ready pods dashed, a legend) came back in P5.4b (the user, 2026-11-27) after card 47 left it out for a quieter panel; its scale line stays out, since neither demo runs an autoscaler. Phase 6's cohesion pass (the user, 2026-11-28, cards 84-86; wording to be confirmed by the user) departs from the design where it was busy: the top bar names the app without its horse, and a page shows one horse, beside the answer in progress or else the latest one, New task keeping its large one; the run header no longer repeats the question the chat shows above it, and its progress bar is 3 px and steady; a scenario card is a title and a question the demo answers with its own files, without file names or tool tags; monospace is for names (tool, pod, file, model), quantities are set in the sans with digits of one width; the panel's remaining-work formula, cache-pressure explanation and replay command move to the hover of what they explain, and a pod reads "Running 2 · Waiting 3". | One visual language for the whole demo; the panel beside the chat shows a step landing on a pod in one glance, and the toggle gives the chat the full width when the cluster doesn't matter. Decided 2026-10-26. |
+| D14 | The UI follows the Tenax design system in `docs/design-system/` (tokens, component classes, screens). Where it disagrees with D1–D13 the decisions win: the model picks the scenario (D13) and the UI shows it read-only on the run; scenario cards only fill the composer with an example. Login, chat list and attachments, which the design has no cards for, are built from its tokens and components. The step badges differ from its Tag card on purpose (P2.6, 2026-11-04): the cache badge reads "99% cached" instead of hit or miss, and any cached token makes it teal, so a step that moved to a warm pod can be teal and only the percent shows the move; the pod name drops its ReplicaSet hash, with the full name on hover. The cluster panel sits beside the chat and a toggle shows or hides it. RemainingWork's chart (remaining work over 5 min, the ready pods dashed, a legend) came back in P5.4b (the user, 2026-11-27) after card 47 left it out for a quieter panel; its scale line stays out, since neither demo runs an autoscaler. Phase 6's cohesion pass (the user, 2026-11-28, cards 84-86) departs from the design where it was busy: the top bar names the app without its horse, and a page shows one horse, beside the answer in progress or else the latest one, New task keeping its large one; the run header no longer repeats the question the chat shows above it, and its progress bar is 3 px and steady; a scenario card is a title and a question the demo answers with its own files, without file names or tool tags; monospace is for names (tool, pod, file, model), quantities are set in the sans with digits of one width; the panel's remaining-work formula, cache-pressure explanation and replay command move to the hover of what they explain, and a pod reads "Running 2 · Waiting 3". | One visual language for the whole demo; the panel beside the chat shows a step landing on a pod in one glance, and the toggle gives the chat the full width when the cluster doesn't matter. Decided 2026-10-26. |
 | D9 | Traces record the time between calls (tool time) and the replayer reproduces it. | Otherwise replays put more load on the system than real agents. |
 | D13 | One chat message = one run. Step 1 picks the scenario (enum structured output: `csv`, `contracts`, `support`, `arithmetic`, `out_of_scope`; `arithmetic` added and the list narrowed to the scenarios the run's files can feed, `out_of_scope` always on it, the user's decisions of 2026-11-23, P4.8); later steps see only that scenario's tools. Step 1 sends a default `expected-steps` from `config/`; the run tracker updates it once the scenario is picked. The app backend sends attached files with the run request; the agent runtime keeps them for that run only (size limit in `config/`), and tools take them as enum IDs. History = user messages + final answers, capped by a token budget in `config/`; when over budget the oldest half is dropped. No chat-level header: turn-to-turn cache reuse relies on the stable prefix. | The model never chooses among all 9 tools at once; files never enter the 4096-token context; dropping in blocks keeps the prompt prefix stable across turns so prefix-cache hits survive. A header would change D1 and D12; add it only if experiments show turn-to-turn misses. Sending files with the request keeps the agent runtime unaware of the app. |
 
@@ -63,7 +46,6 @@ Setup: Windows + WSL2, RTX 3050 4GB, Ryzen 7, 16GB RAM, €0, code written with 
 
 ```
 thesis/
-├── CLAUDE.md            # context + rules for Claude Code
 ├── PLAN.md              # this file
 ├── versions.md          # every pinned version + machine setup
 ├── Makefile             # up, down, test, smoke, replay, experiment
@@ -78,7 +60,7 @@ thesis/
 ├── ui/                  # Angular app: login, chats, step view, cluster panel (D14)
 ├── experiments/         # scripts, configs, results (CSV), graphs, log.md
 ├── docs/design-system/ # Tenax design system: tokens, components, screens (D14)
-└── docs/thesis/         # chapters
+└── docs/thesis/         # sources.md: references
 ```
 
 All scripts are idempotent: `make up` rebuilds the whole cluster from zero. WSL2 resets and laptop sleeps must never cost more than one command.
@@ -96,7 +78,6 @@ All scripts are idempotent: `make up` rebuilds the whole cluster from zero. WSL2
 | vLLM priority not reachable through the gateway | P4.1 spike | Implement ordering inside the plugin's queue handling |
 | Simulator too inaccurate | P2.9 | Calibrate per concurrency level; report the error openly |
 | Noisy experiment results | P5 | 3 repetitions, fixed seeds, discard warm-up |
-| Weeks 9–22.11 overrun | Gate 3 | Shift writing of ch. 4 into the experiment week; never move the freeze date |
 
 **GPU in Kubernetes under WSL2, fallback ladder (stop at the first that works):**
 1. k3s inside WSL2 + NVIDIA Container Toolkit + current NVIDIA device plugin. Check: node reports allocatable `nvidia.com/gpu`.
@@ -108,9 +89,9 @@ All scripts are idempotent: `make up` rebuilds the whole cluster from zero. WSL2
 
 ## 5. Phases and atomic tasks
 
-### Phase 0: Environment (21–25.10). Kill the biggest unknowns first.
+### Phase 0: Environment. Kill the biggest unknowns first.
 
-Order: P0.1 → P0.0 → P0.2 → **P0.6** → P0.3 → P0.4 → P0.5 → P0.7. P0.1 comes first because the repo lives inside WSL. The GPU inside Kubernetes is tested before anything else because it's the only step that can block the whole plan. Each task has a ready card in `docs/task-cards/`.
+Order: P0.1 → P0.0 → P0.2 → **P0.6** → P0.3 → P0.4 → P0.5 → P0.7. P0.1 comes first because the repo lives inside WSL. The GPU inside Kubernetes is tested before anything else because it's the only step that can block the whole plan.
 
 **2-day rule:** if P0.6 isn't green by the end of day 2, stop debugging and dual-boot Ubuntu 24.04 (ladder step 4).
 
@@ -127,7 +108,7 @@ Order: P0.1 → P0.0 → P0.2 → **P0.6** → P0.3 → P0.4 → P0.5 → P0.7. 
 
 **Gate 0:** two vLLM pods on the GPU answer through a Service, prefix caching visible.
 
-### Phase 1: Walking skeleton (26.10–1.11)
+### Phase 1: Walking skeleton
 
 | ID | Task | Done when |
 |---|---|---|
@@ -138,11 +119,11 @@ Order: P0.1 → P0.0 → P0.2 → **P0.6** → P0.3 → P0.4 → P0.5 → P0.7. 
 | P1.4 | Angular shell in the design system (D14): tokens and both themes, top bar, New task screen, run view with live step cards (SSE) | Typing a task in the UI shows each step as it happens |
 | P1.5 | `make smoke`: UI-less end-to-end check | One command runs a task through every layer and exits 0 |
 | P1.6 | Practical go/no-go: one demo task (CSV analysis) with high-level tools (D10) on the demo model, 10 runs | ≥9/10 correct results → go. Below that: narrow the tasks, or move the demo to a FINKI GPU server (ruled out by the user 2026-10-30: everything runs on the laptop) |
-| P1.7 | Fine-tune the 0.6B (after Gate 1, agreed with the mentor at Checkpoint 1): LoRA on Qwen3-0.6B trained on tool-call trajectories that Python generates from the deterministic tools (D10), served on the GPTQ-Int8 0.6B (D8 unchanged). Steps: feasibility spike, data generator + held-out baseline, overnight training (`docs/task-cards/19-P1.7-fine-tune-tool-calls.md`) | The held-out score beats the baseline, and the demo go/no-go questions on the real profile with the adapter reach ≥9/10 in the kept mode |
+| P1.7 | Fine-tune the 0.6B (after Gate 1): LoRA on Qwen3-0.6B trained on tool-call trajectories that Python generates from the deterministic tools (D10), served on the GPTQ-Int8 0.6B (D8 unchanged). Steps: feasibility spike, data generator + held-out baseline, overnight training | The held-out score beats the baseline, and the demo go/no-go questions on the real profile with the adapter reach ≥9/10 in the kept mode |
 
-**Gate 1:** `make smoke` green; P1.6 result known. **Checkpoint 1:** show the walking skeleton to the mentor; ~~ask whether a FINKI GPU server is available for the demo~~ (ruled out by the user 2026-10-30: the demo stays on the laptop's RTX 3050).
+**Gate 1:** `make smoke` green; P1.6 result known.
 
-### Phase 2: Workload and simulator (2–8.11)
+### Phase 2: Workload and simulator
 
 | ID | Track | Task | Done when |
 |---|---|---|---|
@@ -160,11 +141,11 @@ Order: P0.1 → P0.0 → P0.2 → **P0.6** → P0.3 → P0.4 → P0.5 → P0.7. 
 | P2.11 | Infra | Fixes after P2.1b (added 2026-11-02, card 23b): `make smoke` checks only Running vLLM pods, so pods left Failed at GPU admission by a reboot or `make down && make up` no longer fail it; `make vllm-deploy` refuses a `model.lora` name or path that doesn't end with the first 12 digits of its sha256; the heldout comment gives 336 runs; lint leaves `experiments/results/` as the scripts wrote it | `make smoke` exits 0 with a Failed pod labelled vllm present; `make vllm-deploy` refuses P2.1b's name-only config edit before deploying anything |
 | P2.12 | Infra | Fix after P2.8c (added 2026-11-08, card 35): `make vllm-deploy` and `make sim-deploy` pass helm 4's `--force-conflicts`, so a deploy over a Deployment that `kubectl scale` resized (`make calibrate`'s final restore, P2.8c) sets the profile's replicas instead of failing on `.spec.replicas` | `kubectl scale deployment/vllm --replicas=1`, then `make vllm-deploy PROFILE=real`: no conflict, 2 pods Running |
 
-Order (2026-11-01): P2.1a-1 → P2.1a-2 → P2.1a-3 → P2.1b → P2.11 (added 2026-11-02), then P2.2a → P2.2b → P2.3 → P2.4 → P2.5 and P2.6 after P2.2a; P2.7 → P2.8 → P2.9 once P2.3 exists (P2.9's first run missed, so P2.9a → P2.8c → P2.9's second run, added 2026-11-07); P2.10a/b (split, cards 33–34) is the first to slip into Phase 3's week, since it is not on Gate 2. P2.12 (added 2026-11-08) comes last, before the Gate 2 check.
+Order (2026-11-01): P2.1a-1 → P2.1a-2 → P2.1a-3 → P2.1b → P2.11 (added 2026-11-02), then P2.2a → P2.2b → P2.3 → P2.4 → P2.5 and P2.6 after P2.2a; P2.7 → P2.8 → P2.9 once P2.3 exists (P2.9's first run missed, so P2.9a → P2.8c → P2.9's second run, added 2026-11-07); P2.10a/b (split, cards 33–34) is not on Gate 2. P2.12 (added 2026-11-08) comes last, before the Gate 2 check.
 
 **Gate 2:** baseline experiment regenerates from one command; simulator validated. Green 2026-11-08 (`experiments/log.md`): simulator validated with a stated limit, call-duration and run-completion medians within 15% of real pods at 1 and 2 pods, tails 18-91% optimistic under GPU-memory pressure (P2.9).
 
-### Phase 3: Task affinity, overload guard, remaining work (9–15.11)
+### Phase 3: Task affinity, overload guard, remaining work
 
 | ID | Track | Task | Done when |
 |---|---|---|---|
@@ -184,11 +165,11 @@ Order (2026-11-01): P2.1a-1 → P2.1a-2 → P2.1a-3 → P2.1b → P2.11 (added 2
 | P3.12 | App | Chats, messages, attachments API; one message → one agent-runtime call with the chat's newest files, up to `agent.max_files` (decided 2026-11-09), in the request (`schemas/run-request`, D12, D13); `run_id` stored on the assistant message; steps fetched from the agent runtime by `run_id` | pytest with mocked runtime passes; run-request contract tests pass in app and agent; a real message through every layer returns an answer and its run_id; another user's chat returns 404; `make smoke` goes through the app backend. Split 2026-11-09: P3.12a the API on a mocked runtime (card 48), P3.12b through every layer (card 49). P3.12a committed 1e0c072 (2026-11-17). P3.12b green 2026-11-17 (card 49): `make smoke` passes through the app backend (a one-off user, a chat, the calculator task with seed 7: 56 in 42 s, the first run after `make up`); through `make app-forward` a run's events streamed through the app run, step 1, step 2, end and closed, and another user's chat and run were 404. A message may carry a seed for its run only (decided 2026-11-17); the event stream has no read timeout. The UI still talks to the agent until P3.13 |
 | P3.13 | UI | Angular: login/register, chat list, open chat with file attach (the composer's attach exists since P2.6a and posts to the agent; here it goes through the app backend); step view (P1.4 + P2.6 components) expandable under each answer; P3.11 panel and P4.6 buttons in the cluster panel beside the chat, shown or hidden by a toggle (D14) | Register, create chat, attach CSV, ask, see answer with steps; reload keeps history. Split 2026-11-09: P3.13a login (card 50), P3.13b chats (card 51), P3.13c steps and panel (card 52). P3.13a committed 87c045a (2026-11-17), P3.13b committed d91af6f (2026-11-18): the chat list is a left column with its own toggle, a chat is created on its first send, the running answer shows its steps until the saved answer replaces it; `make test` runs the UI specs (`experiments/log.md`). P3.13c green 2026-11-19 (card 52): each saved answer expands to its steps with their badges, read on expand through the app backend; a run the runtime no longer has shows one line; the answer whose run just ended opens expanded; the cluster panel is the chat screens' third column, shown or hidden by the top bar's Cluster button and remembered per browser; P2.6c's warning shows only once a saved answer is expanded |
 
-Order (2026-11-09): routing P3.1 → P3.2 → P3.3 → P3.4 → P3.5 → P3.6 → P3.7; autoscaling P3.8 → P3.9a → P3.9b → P3.10; app and UI P3.12a → P3.12b → P3.13a → P3.13b → P3.11 → P3.13c. The tracks are independent until P3.11 and P3.13c. P3.8, P3.12a and P3.13a need no cluster, so they can be written while a simulated replay runs; nothing else runs during a real-pod replay (P2.5). If the week runs over, these slip into Phase 4's week, in this order: P3.13, P3.11, P3.10. None is on Gate 3. P3.12 stays, since P4.8 needs the chat path; the freeze on 22.11 does not move.
+Order (2026-11-09): routing P3.1 → P3.2 → P3.3 → P3.4 → P3.5 → P3.6 → P3.7; autoscaling P3.8 → P3.9a → P3.9b → P3.10; app and UI P3.12a → P3.12b → P3.13a → P3.13b → P3.11 → P3.13c. The tracks are independent until P3.11 and P3.13c. P3.8, P3.12a and P3.13a need no cluster, so they can be written while a simulated replay runs; nothing else runs during a real-pod replay (P2.5). P3.13, P3.11 and P3.10 are not on Gate 3.
 
 **Gate 3:** all routing rules except priority pass their tests and replays; KEDA scales on remaining work. Green with stated limits 2026-11-19, from the existing results, no rerun (the user's choice; `experiments/log.md`): P3.1, P3.2, P3.4, P3.5 and P3.6 passed their tests and replays, P3.9b scaled 1 → 4 → 5 pods on remaining work. Limits, for chapter 6 and P5.1: P3.3's hit rate 0.807 against default's 0.821, both inside default's range 0.794-0.836; P3.7's run-completion p95 5.1% over default's against a 5% tolerance, first-token p95 not worse.
 
-### Phase 4: Priority, drain, failover. Feature freeze (16–22.11)
+### Phase 4: Priority, drain, failover. Feature freeze
 
 | ID | Track | Task | Done when |
 |---|---|---|---|
@@ -210,11 +191,11 @@ Order (2026-11-09): routing P3.1 → P3.2 → P3.3 → P3.4 → P3.5 → P3.6 �
 | P4.13c | Demo | Two compiled real pods busy at once stall (P4.13b): find the cause and fix it or work around it, before anything else runs real at 2 pods (P4.7's demo, P5.2's real 1↔2). Added 2026-11-23 by the user's decision (card 68) | Real at 2 pods replays without the stall, or real runs a mode that does, with the evidence in `experiments/log.md`. Green 2026-11-23 (card 68): not reproduced in three replays of validate-sim's load (two-pod-stall `together` and `one-at-a-time`, validate-sim-2pods' real-2pods), 0 failed calls, 12.4-12.5 ms per token, run completion p50 4.2-4.9 s (P4.13b: 79.1 s); Windows' shared GPU memory flat, so no spill; cause unknown. Every real run now logs Windows' GPU memory; a variant may start its pods one at a time. 2-pod verdict (today's real against P4.13b's unchanged, deterministic sim): hit rate within, timings miss by 17-68%, the 1-pod pair's kind of miss (GPU sharing) |
 | P4.13d | Demo | A host fault found in P5.1b's sitting 1 (2026-11-24, card 74): a compiled real pod stalled at 100% GPU mid-replay with the laptop idle. Find what holds the GPU and keep it off during real runs | The stall's cause shown in Windows' per-process GPU memory, and a real replay clean with it off. Green 2026-11-24: ASUS's `LM_Support.exe` (the `LightingService` service) grew 51 -> 145 MiB on the NVIDIA GPU in 15 min until the 4 GB card spilled; with the service stopped the GPU held 3,585 MiB flat and P5.1b's file a ran clean. Every real sitting stops the service first. Since 2026-11-25 `make experiment` refuses to start on a GPU profile while a service or process in the profile's `host.gpu_blockers` runs, or when Windows cannot be asked; built after the squares, as its own commit (`experiments/log.md`) |
 
-Cache pressure (added 2026-11-16: Claude's proposal, planned at the user's request; sources in `docs/thesis/sources.md`): P4.9 → P4.10 → P4.11 → P4.12. P4.9 needs no cluster and P4.10's code none, so both can be written while a replay runs; P4.11 waits for P3.11, and P4.12 comes before P4.5, which can then run it beside its three. None is on Gate 4. If the week runs over they drop in this order: P4.12, P4.11, P4.10, P4.9; a dropped one goes to chapter 7 as future work, since the freeze on 22.11 does not move. The P4.5 and P5.2 rows are unchanged until P4.12 has a result.
+Cache pressure (added 2026-11-16: Claude's proposal, planned at the user's request; sources in `docs/thesis/sources.md`): P4.9 → P4.10 → P4.11 → P4.12. P4.9 needs no cluster and P4.10's code none, so both can be written while a replay runs; P4.11 waits for P3.11, and P4.12 comes before P4.5, which can then run it beside its three. None is on Gate 4. The P4.5 and P5.2 rows are unchanged until P4.12 has a result.
 
-**Gate 4 = feature freeze (Sun 22.11).** Everything works end to end. From here on, only bug fixes. Closed 2026-11-24, green with stated limits: `make test`, `make lint` and `make smoke` green on real with adapter `e03c0981507c`, every Phase 4 row built; limits: P4.7's csv 8/10 (`two-step` on the untrained 1.7B), the simulator's timings against real (P4.13b-c), and one seed per autoscaling result (`experiments/log.md`).
+**Gate 4 = feature freeze.** Everything works end to end. From here on, only bug fixes. Closed 2026-11-24, green with stated limits: `make test`, `make lint` and `make smoke` green on real with adapter `e03c0981507c`, every Phase 4 row built; limits: P4.7's csv 8/10 (`two-step` on the untrained 1.7B), the simulator's timings against real (P4.13b-c), and one seed per autoscaling result (`experiments/log.md`).
 
-### Phase 5: Experiments (23–29.11)
+### Phase 5: Experiments
 
 | ID | Task | Done when |
 |---|---|---|
@@ -234,57 +215,11 @@ Cache pressure (added 2026-11-16: Claude's proposal, planned at the user's reque
 
 **Gate 5:** every CSV and graph in the thesis regenerates from `make experiment`. Green with a stated limit 2026-11-28 (card 83, `make figures`): 27 of 28 rebuild the same from the committed results, no cluster; P5.3's failover summary predates card 79's `cut_calls` column and is kept as written (`experiments/log.md`).
 
-### Phase 6: Mentor review and final text (30.11–9.12)
+### Phase 6: UI cohesion and the second demo rehearsal
 
-- Mon 30.11: full draft to mentor (Checkpoint 3).
-- Fixes from mentor feedback, chapter 7, second demo rehearsal.
 - UI polish: loading, error and out-of-scope states, consistent layout. Done when the P5.4 rehearsal shows no raw errors or stuck spinners.
 - UI cohesion (the user, 2026-11-04: too much going on, not cohesive; left until now on purpose, since P3.11 and P3.13 change these screens). Look again once the chat and panel exist. The list then: one horse per page; a thin, quiet progress bar once a run ends; scenario cards with only a title and a question, no invented file names or tool tags; a shorter New task paragraph, since "fixed data" stopped being true with attach (P2.6a); fewer font switches and look-alike pills. Departures from the design system's previews get recorded under D14.
 - P6.1 (card 84), P6.2 (card 85), P6.3 (card 86): the cohesion list done in one night (2026-11-28): one horse per page, the run header without the question and with a thin steady bar, scenario cards of a title and a working question, a shorter New task paragraph, monospace for names only, the panel's explanations on hover; the departures recorded under D14. Done when `make test` and `make lint` pass and the second rehearsal is green in both parts.
 - P6.4 (card 87): a browser lost mid-round ends the rehearsal's round red, with its record, instead of a traceback (the second rehearsal's infrastructure round 2 lost laptop 2's browser, 2026-11-29). P6.5 (card 88): `make demo-video`, the demo at a viewer's pace in a visible window on laptop 2, one take, for a recording: a practical take of eight messages in four chats with a tour of the panel, the chat list, login and a saved chat, and an infrastructure take; every answer still checked. Done when `make test` and `make lint` pass and a practical take ends `take passed`.
 
 **Gate 6:** the UI cohesion list done, its departures recorded under D14, and the second demo rehearsal green in both parts.
-
-- **Wed 9.12: mentor uploads the final text.**
-
-### Phase 7: Procedure and defense (10–18.12)
-
-Commission review, student services check, defense slides, final demo rehearsal. Only bug fixes in code.
-
----
-
-## 6. Writing track (runs in parallel)
-
-| Week | Chapter |
-|---|---|
-| 26.10–1.11 | 1. Вовед |
-| 2–8.11 | 3. Позадина (vLLM, KV cache, Kubernetes, Gateway API Inference Extension) |
-| 9–15.11 | 2. Поврзана работа → **ch. 1–3 to mentor 15.11** |
-| 16–22.11 | 4. Дизајн на системот |
-| 23–29.11 | 5. Имплементација; 6. Евалуација (setup and method first, results as they land) |
-| 30.11 | **Full draft to mentor** |
-| 1–8.12 | 7. Заклучок и идна работа, fixes from review |
-
----
-
-## 7. Claude Code workflow per task
-
-1. Copy the task card (ID, goal, files allowed, interfaces, done-when) into the session.
-2. Plan mode: Claude proposes the change. You read it. Reject anything outside the card.
-3. Tests first where the task has logic.
-4. Implement.
-5. You run the done-when check yourself and paste the output into the commit message or `experiments/log.md`.
-6. A new session reviews the diff against the card and the checklist below.
-7. Commit: `P3.3: task affinity scoring` (one task, one commit). Push.
-
----
-
-## 8. Review checklist (every diff)
-
-- Touches only the files the card allows?
-- Any dead code, TODOs, commented-out blocks, or unexplained constants?
-- Any broad `try/except` or ignored errors?
-- Tests assert behavior, and none were changed to pass?
-- New dependency? Is it pinned and justified?
-- Logs and metrics added where the thesis needs measurements?
-- Could you explain every line at the defense? If not, it doesn't go in.

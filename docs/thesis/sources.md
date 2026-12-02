@@ -1,6 +1,6 @@
 # Sources
 
-References collected as they come up (`outline.md`, Литература), until the FCSE template decides between a `.bib` and a reference list. Versions are the ones pinned in `versions.md`. Dev tools (ruff, mypy, pytest and the like) are not listed: `versions.md` holds them.
+The references the thesis draws on, collected as the work went. Versions are the ones pinned in `versions.md`. Dev tools (ruff, mypy, pytest and the like) are not listed: `versions.md` holds them.
 
 How to read an entry:
 - Every link was opened on 2026-11-16, or on the date its entry or section gives, and showed the title given here, unless the entry says "not opened", "check failed" or "from memory". Opened means the link works. It does not mean the page was read for a claim: read the source before citing what it says.
